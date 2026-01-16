@@ -1,7 +1,9 @@
 "use client";
 
 import React, { createContext, useState, useEffect } from "react";
+import { getAuth, onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signOut, type User as FirebaseUser } from "firebase/auth";
 import type { User } from "@/lib/types";
+import { app } from "@/lib/firebase/config";
 
 export interface AuthContextType {
   user: User | null;
@@ -12,42 +14,53 @@ export interface AuthContextType {
 
 export const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const mockUser: User = {
-  id: "1",
-  name: "Alex Doe",
-  email: "alex.doe@example.com",
-  avatarUrl: "https://i.pravatar.cc/150?u=alexdoe",
-};
+const auth = getAuth(app);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    try {
-      const storedUser = localStorage.getItem("lifesync-user");
-      if (storedUser) {
-        setUser(JSON.parse(storedUser));
+    const unsubscribe = onAuthStateChanged(auth, (firebaseUser: FirebaseUser | null) => {
+      if (firebaseUser) {
+        const { uid, displayName, email, photoURL } = firebaseUser;
+        const appUser: User = {
+          id: uid,
+          name: displayName,
+          email: email,
+          avatarUrl: photoURL
+        };
+        setUser(appUser);
+      } else {
+        setUser(null);
       }
-    } catch (error) {
-      console.error("Failed to parse user from localStorage", error);
-    } finally {
       setLoading(false);
-    }
+    });
+
+    return () => unsubscribe();
   }, []);
 
-  const login = () => {
+  const login = async () => {
     setLoading(true);
-    localStorage.setItem("lifesync-user", JSON.stringify(mockUser));
-    setUser(mockUser);
-    setLoading(false);
+    const provider = new GoogleAuthProvider();
+    try {
+      await signInWithPopup(auth, provider);
+    } catch (error) {
+      console.error("Error during sign-in:", error);
+    } finally {
+      // onAuthStateChanged will handle setting the user and loading state
+    }
   };
 
-  const logout = () => {
+  const logout = async () => {
     setLoading(true);
-    localStorage.removeItem("lifesync-user");
-    setUser(null);
-    setLoading(false);
+    try {
+      await signOut(auth);
+    } catch (error) {
+      console.error("Error during sign-out:", error);
+    } finally {
+       // onAuthStateChanged will handle setting the user and loading state
+    }
   };
 
   const value = { user, loading, login, logout };

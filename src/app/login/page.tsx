@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { ClipboardList } from "lucide-react";
+import { ClipboardList, Loader2 } from "lucide-react";
 
 function GoogleIcon() {
   return (
@@ -32,7 +32,7 @@ function GoogleIcon() {
 }
 
 export default function LoginPage() {
-  const { login, user } = useAuth();
+  const { login, user, loading } = useAuth();
   const router = useRouter();
 
   useEffect(() => {
@@ -41,9 +41,22 @@ export default function LoginPage() {
     }
   }, [user, router]);
 
-  const handleLogin = () => {
-    login();
+  const handleLogin = async () => {
+    await login();
   };
+
+  if (loading) {
+     return (
+      <div className="flex h-screen w-full items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+  
+  // Don't render login page if user is already determined and exists
+  if(user) {
+    return null;
+  }
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-background p-4">
@@ -56,12 +69,12 @@ export default function LoginPage() {
           <CardDescription>Track your life, achieve your goals.</CardDescription>
         </CardHeader>
         <CardContent>
-          <Button onClick={handleLogin} className="w-full" variant="outline">
-            <GoogleIcon />
+          <Button onClick={handleLogin} className="w-full" variant="outline" disabled={loading}>
+             {loading ? <Loader2 className="animate-spin" /> : <GoogleIcon />}
             Sign in with Google
           </Button>
           <p className="mt-4 text-center text-xs text-muted-foreground">
-            A mock login for demonstration purposes.
+            Sign in with your Google account to continue.
           </p>
         </CardContent>
       </Card>

@@ -74,7 +74,7 @@ export type GoalProgressEvent = {
 
 export type User = {
   id: string;
-  email: string;
-  name: string;
-  avatarUrl?: string;
+  email: string | null;
+  name: string | null;
+  avatarUrl?: string | null;
 };
