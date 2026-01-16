@@ -1,6 +1,8 @@
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+"use client";
+
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { mockActivities } from "@/lib/data";
+import { mockActivities as initialMockActivities } from "@/lib/data";
 import { Settings as SettingsIcon, Trash2, Edit, PlusCircle, Activity, Clock, SlidersHorizontal, Info } from "lucide-react";
 import * as LucideIcons from 'lucide-react';
 import { Badge } from "@/components/ui/badge";
@@ -9,13 +11,29 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
+import { ActivityForm, type ActivityFormValues } from "@/components/settings/activity-form";
+import type { Activity as ActivityType } from "@/lib/types";
+
 
 function ActivityIcon({ name, className }: { name: string, className?: string }) {
   const Icon = (LucideIcons as any)[name] || LucideIcons.Activity;
   return <Icon className={className} />;
 }
 
-const ActivitySettings = () => {
+const ActivitySettings = ({ activities, setActivities }: { activities: ActivityType[], setActivities: React.Dispatch<React.SetStateAction<ActivityType[]>> }) => {
+    
+    const handleSaveActivity = (data: ActivityFormValues) => {
+        const newActivity: ActivityType = {
+            ...data,
+            id: new Date().toISOString(),
+            user_id: '1',
+            sort_order: activities.length + 1,
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+        }
+        setActivities(prev => [...prev, newActivity]);
+    };
+
     return (
         <Card>
             <CardHeader>
@@ -24,7 +42,7 @@ const ActivitySettings = () => {
             </CardHeader>
             <CardContent>
                 <div className="space-y-2">
-                    {mockActivities.map(activity => (
+                    {activities.map(activity => (
                         <div key={activity.id} className="flex items-center justify-between rounded-lg border p-3">
                             <div className="flex items-center gap-3">
                                 <ActivityIcon name={activity.icon} className={`h-5 w-5 ${activity.color}`} />
@@ -42,10 +60,12 @@ const ActivitySettings = () => {
                         </div>
                     ))}
                 </div>
-                 <Button className="mt-4 w-full">
-                    <PlusCircle className="mr-2 h-4 w-4"/>
-                    Add New Activity
-                </Button>
+                 <ActivityForm onSave={handleSaveActivity}>
+                    <Button className="mt-4 w-full">
+                        <PlusCircle className="mr-2 h-4 w-4"/>
+                        Add New Activity
+                    </Button>
+                </ActivityForm>
             </CardContent>
         </Card>
     )
@@ -97,6 +117,8 @@ const AboutSection = () => {
 
 
 export default function SettingsPage() {
+  const [activities, setActivities] = useState<ActivityType[]>(initialMockActivities);
+
   return (
     <div className="p-4 space-y-4">
       <h1 className="text-2xl font-bold font-headline flex items-center gap-2">
@@ -105,7 +127,7 @@ export default function SettingsPage() {
       </h1>
 
       <div className="space-y-4">
-        <ActivitySettings />
+        <ActivitySettings activities={activities} setActivities={setActivities} />
         <PreferencesSettings />
         <IntelligentReminder />
         <AboutSection />
