@@ -13,6 +13,17 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Input } from "@/components/ui/input";
 import { ActivityForm, type ActivityFormValues } from "@/components/settings/activity-form";
 import type { Activity as ActivityType } from "@/lib/types";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 
 
 function ActivityIcon({ name, className }: { name: string, className?: string }) {
@@ -22,7 +33,7 @@ function ActivityIcon({ name, className }: { name: string, className?: string })
 
 const ActivitySettings = ({ activities, setActivities }: { activities: ActivityType[], setActivities: React.Dispatch<React.SetStateAction<ActivityType[]>> }) => {
     
-    const handleSaveActivity = (data: ActivityFormValues) => {
+    const handleAddActivity = (data: ActivityFormValues) => {
         const newActivity: ActivityType = {
             ...data,
             id: new Date().toISOString(),
@@ -32,6 +43,18 @@ const ActivitySettings = ({ activities, setActivities }: { activities: ActivityT
             updated_at: new Date().toISOString(),
         }
         setActivities(prev => [...prev, newActivity]);
+    };
+
+    const handleEditActivity = (activityId: string, data: ActivityFormValues) => {
+        setActivities(prev => prev.map(activity => 
+            activity.id === activityId 
+            ? { ...activity, ...data, updated_at: new Date().toISOString() } 
+            : activity
+        ));
+    };
+
+    const handleDeleteActivity = (activityId: string) => {
+        setActivities(prev => prev.filter(activity => activity.id !== activityId));
     };
 
     return (
@@ -50,17 +73,35 @@ const ActivitySettings = ({ activities, setActivities }: { activities: ActivityT
                                 <Badge variant={activity.is_active ? "secondary" : "outline"}>{activity.is_active ? 'Active' : 'Inactive'}</Badge>
                             </div>
                             <div className="flex items-center gap-1">
-                                <Button variant="ghost" size="icon" className="h-8 w-8">
-                                    <Edit className="h-4 w-4"/>
-                                </Button>
-                                <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive/80 hover:text-destructive">
-                                    <Trash2 className="h-4 w-4"/>
-                                </Button>
+                                <ActivityForm activity={activity} onSave={(data) => handleEditActivity(activity.id, data)}>
+                                    <Button variant="ghost" size="icon" className="h-8 w-8">
+                                        <Edit className="h-4 w-4"/>
+                                    </Button>
+                                </ActivityForm>
+                                <AlertDialog>
+                                    <AlertDialogTrigger asChild>
+                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive/80 hover:text-destructive">
+                                            <Trash2 className="h-4 w-4"/>
+                                        </Button>
+                                    </AlertDialogTrigger>
+                                    <AlertDialogContent>
+                                        <AlertDialogHeader>
+                                            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                                            <AlertDialogDescription>
+                                                This action cannot be undone. This will permanently delete this activity.
+                                            </AlertDialogDescription>
+                                        </AlertDialogHeader>
+                                        <AlertDialogFooter>
+                                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                            <AlertDialogAction onClick={() => handleDeleteActivity(activity.id)}>Delete</AlertDialogAction>
+                                        </AlertDialogFooter>
+                                    </AlertDialogContent>
+                                </AlertDialog>
                             </div>
                         </div>
                     ))}
                 </div>
-                 <ActivityForm onSave={handleSaveActivity}>
+                 <ActivityForm onSave={handleAddActivity}>
                     <Button className="mt-4 w-full">
                         <PlusCircle className="mr-2 h-4 w-4"/>
                         Add New Activity

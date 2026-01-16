@@ -30,7 +30,7 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import type { Activity } from "@/lib/types";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 const activitySchema = z.object({
   name: z.string().min(1, "Name is required"),
@@ -81,12 +81,29 @@ export function ActivityForm({ activity, children, onSave }: ActivityFormProps) 
       : defaultFormValues,
   });
 
+  useEffect(() => {
+    if (open) {
+      const formValues = activity
+        ? {
+            name: activity.name,
+            category: activity.category,
+            type: activity.type,
+            icon: activity.icon,
+            color: activity.color,
+            unit: activity.unit || '',
+            is_active: activity.is_active,
+            show_on_dashboard: activity.show_on_dashboard,
+          }
+        : defaultFormValues;
+      form.reset(formValues);
+    }
+  }, [open, activity, form]);
+
   const activityType = form.watch("type");
 
   const onSubmit = (data: ActivityFormValues) => {
     onSave(data);
     setOpen(false);
-    form.reset(defaultFormValues);
   };
 
   return (
