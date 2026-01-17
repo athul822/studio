@@ -1,13 +1,13 @@
 "use client";
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { mockActivities } from '@/lib/data';
 import type { Activity, DailyLogItem } from '@/lib/types';
-import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Save, Repeat } from 'lucide-react';
+import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Save, Repeat, Loader2 } from 'lucide-react';
 import { format, addDays, subDays } from 'date-fns';
 import { Switch } from '@/components/ui/switch';
 import { Input } from '@/components/ui/input';
@@ -62,14 +62,27 @@ const ActivityItem = ({ activity }: { activity: Activity }) => {
 
 
 export default function CheckInPage() {
-  const [date, setDate] = useState<Date>(new Date());
+  const [date, setDate] = useState<Date>();
   const { toast } = useToast();
 
+  useEffect(() => {
+    setDate(new Date());
+  }, []);
+
   const handleSave = () => {
+    if (!date) return;
     toast({
         title: "Check-in Saved!",
         description: `Your activities for ${format(date, "MMMM d")} have been logged.`,
     })
+  }
+
+  if (!date) {
+    return (
+      <div className="flex h-screen w-full items-center justify-center p-4">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
   }
 
   return (

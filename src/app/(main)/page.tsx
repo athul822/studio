@@ -2,38 +2,14 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { mockActivities, mockGoals, mockDailyLogs } from "@/lib/data";
 import {
-  CheckCircle,
   TrendingUp,
   ListTodo,
-  BookOpen,
-  Calendar,
   ChevronRight,
 } from "lucide-react";
 import Link from "next/link";
 import { Progress } from "@/components/ui/progress";
-import { format, differenceInDays, getDayOfYear, isLeapYear } from "date-fns";
-
-const DaysLeftCard = () => {
-    const now = new Date();
-    const daysInYear = isLeapYear(now) ? 366 : 365;
-    const dayNumber = getDayOfYear(now);
-    const daysLeft = daysInYear - dayNumber;
-
-    return (
-        <Card className="bg-primary text-primary-foreground">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardTitle className="text-sm font-medium">
-                    {format(now, "eeee, MMMM d")}
-                </CardTitle>
-                <Calendar className="h-4 w-4 text-primary-foreground/70" />
-            </CardHeader>
-            <CardContent>
-                <div className="text-4xl font-bold">{daysLeft}</div>
-                <p className="text-xs text-primary-foreground/70">days left in {now.getFullYear()}</p>
-            </CardContent>
-        </Card>
-    );
-};
+import { format, differenceInDays } from "date-fns";
+import { DaysLeftCard } from "@/components/dashboard/days-left-card";
 
 const SummaryCard = () => {
     const completed = mockDailyLogs[0]?.items.filter(i => i.status === 'done').length ?? 0;
@@ -83,7 +59,7 @@ const GoalsCard = () => {
                         <div key={goal.id}>
                             <div className="flex justify-between text-sm mb-1">
                                 <span className="font-medium">{goal.name}</span>
-                                <span className="text-muted-foreground">{daysLeft !== null ? `${daysLeft} days left` : ''}</span>
+                                <span className="text-muted-foreground">{daysLeft !== null ? `${daysLeft >= 0 ? `${daysLeft} days left` : `${Math.abs(daysLeft)} days overdue`}` : ''}</span>
                             </div>
                             <Progress value={progress} />
                         </div>
