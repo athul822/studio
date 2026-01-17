@@ -3,7 +3,6 @@
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Settings as SettingsIcon, Trash2, Edit, PlusCircle, Activity, Clock, SlidersHorizontal, Info, Loader2 } from "lucide-react";
-import * as LucideIcons from 'lucide-react';
 import { Badge } from "@/components/ui/badge";
 import { IntelligentReminder } from "@/components/settings/intelligent-reminder";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -26,12 +25,8 @@ import {
 import { getActivities, addActivity, updateActivity, deleteActivity } from "@/lib/services/activity-service";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
+import { ActivityIcon } from "@/components/activity-icon";
 
-
-function ActivityIcon({ name, className }: { name: string, className?: string }) {
-  const Icon = (LucideIcons as any)[name] || LucideIcons.Activity;
-  return <Icon className={className} />;
-}
 
 const ActivitySettings = () => {
     const { user } = useAuth();
