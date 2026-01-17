@@ -1,66 +1,35 @@
 "use client";
 
-import React, { createContext, useState, useEffect } from "react";
-import { getAuth, onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signOut, type User as FirebaseUser } from "firebase/auth";
+import React, { createContext } from "react";
 import type { User } from "@/lib/types";
-import { app } from "@/lib/firebase/config";
 
 export interface AuthContextType {
   user: User | null;
   loading: boolean;
-  login: () => void;
-  logout: () => void;
+  login: () => Promise<void>;
+  logout: () => Promise<void>;
 }
 
 export const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const auth = getAuth(app);
+// A mock user for development purposes, as login is temporarily disabled.
+const mockUser: User = {
+    id: 'mock-user-123',
+    name: 'Demo User',
+    email: 'demo@example.com',
+    avatarUrl: 'https://i.pravatar.cc/150?u=mock-user-123'
+};
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (firebaseUser: FirebaseUser | null) => {
-      if (firebaseUser) {
-        const { uid, displayName, email, photoURL } = firebaseUser;
-        const appUser: User = {
-          id: uid,
-          name: displayName,
-          email: email,
-          avatarUrl: photoURL
-        };
-        setUser(appUser);
-      } else {
-        setUser(null);
-      }
-      setLoading(false);
-    });
-
-    return () => unsubscribe();
-  }, []);
+  const user = mockUser;
+  const loading = false;
 
   const login = async () => {
-    setLoading(true);
-    const provider = new GoogleAuthProvider();
-    try {
-      await signInWithPopup(auth, provider);
-    } catch (error) {
-      console.error("Error during sign-in:", error);
-    } finally {
-      // onAuthStateChanged will handle setting the user and loading state
-    }
+    console.log("Login is currently disabled.");
   };
 
   const logout = async () => {
-    setLoading(true);
-    try {
-      await signOut(auth);
-    } catch (error) {
-      console.error("Error during sign-out:", error);
-    } finally {
-       // onAuthStateChanged will handle setting the user and loading state
-    }
+    console.log("Logout is currently disabled.");
   };
 
   const value = { user, loading, login, logout };
