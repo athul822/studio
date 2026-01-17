@@ -1,9 +1,8 @@
 "use client";
 
 import React, { createContext, useState, useEffect } from "react";
-import { getAuth, onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signOut, type User as FirebaseUser } from "firebase/auth";
+import { createClient } from "@/lib/supabase/client";
 import type { User } from "@/lib/types";
-import { app } from "@/lib/firebase/config";
 
 export interface AuthContextType {
   user: User | null;
@@ -14,52 +13,57 @@ export interface AuthContextType {
 
 export const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const auth = getAuth(app);
-
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const supabase = createClient();
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (firebaseUser: FirebaseUser | null) => {
-      if (firebaseUser) {
-        const { uid, displayName, email, photoURL } = firebaseUser;
-        const appUser: User = {
-          id: uid,
-          name: displayName,
-          email: email,
-          avatarUrl: photoURL
-        };
-        setUser(appUser);
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (session?.user) {
+        setUser({
+          id: session.user.id,
+          email: session.user.email ?? null,
+          name: session.user.user_metadata.full_name ?? session.user.user_metadata.name ?? null,
+          avatarUrl: session.user.user_metadata.avatar_url ?? null,
+        });
       } else {
         setUser(null);
       }
       setLoading(false);
     });
 
-    return () => unsubscribe();
-  }, []);
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, [supabase]);
 
   const login = async () => {
     setLoading(true);
-    const provider = new GoogleAuthProvider();
     try {
-      await signInWithPopup(auth, provider);
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: `${window.location.origin}/auth/callback`,
+        },
+      });
+      if (error) throw error;
     } catch (error) {
       console.error("Error during sign-in:", error);
-    } finally {
-      // onAuthStateChanged will handle setting the user and loading state
+      setLoading(false);
     }
   };
 
   const logout = async () => {
     setLoading(true);
     try {
-      await signOut(auth);
+      await supabase.auth.signOut();
     } catch (error) {
       console.error("Error during sign-out:", error);
     } finally {
-       // onAuthStateChanged will handle setting the user and loading state
+      setLoading(false);
     }
   };
 

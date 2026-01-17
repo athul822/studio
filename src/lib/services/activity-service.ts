@@ -1,22 +1,22 @@
 'use server';
 
 import {
-  addActivity as fbAddActivity,
-  deleteActivity as fbDeleteActivity,
-  getActivities as fbGetActivities,
-  updateActivity as fbUpdateActivity,
-} from '@/lib/firebase/firestore';
-import type {Activity} from '@/lib/types';
+  addActivity as sbAddActivity,
+  deleteActivity as sbDeleteActivity,
+  getActivities as sbGetActivities,
+  updateActivity as sbUpdateActivity,
+} from '@/lib/supabase/activities';
+import type { Activity } from '@/lib/types';
 
 export async function getActivities(userId: string) {
-  return await fbGetActivities(userId);
+  return await sbGetActivities(userId);
 }
 
 export async function addActivity(
   userId: string,
   activity: Omit<Activity, 'id' | 'user_id' | 'created_at' | 'updated_at'>
 ) {
-  return await fbAddActivity(userId, activity);
+  return await sbAddActivity(userId, activity);
 }
 
 export async function updateActivity(
@@ -24,9 +24,9 @@ export async function updateActivity(
   activityId: string,
   activity: Partial<Omit<Activity, 'id' | 'user_id'>>
 ) {
-  await fbUpdateActivity(userId, activityId, activity);
+  await sbUpdateActivity(userId, activityId, activity);
 }
 
 export async function deleteActivity(userId: string, activityId: string) {
-  await fbDeleteActivity(userId, activityId);
+  await sbDeleteActivity(userId, activityId);
 }
