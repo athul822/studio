@@ -1,5 +1,6 @@
 import { createClient } from './client';
 import type { Book } from '@/lib/types';
+import { goalsService } from './goals';
 
 export async function getBooks(userId: string): Promise<Book[]> {
     const supabase = createClient();
@@ -35,6 +36,8 @@ export async function addBook(userId: string, book: Partial<Book>): Promise<stri
         throw error;
     }
 
+    await goalsService.syncConnectedGoals(userId, { type: 'books' });
+
     return data.id;
 }
 
@@ -53,6 +56,8 @@ export async function updateBook(userId: string, bookId: string, updates: Partia
         console.error('Error updating book:', error);
         throw error;
     }
+
+    await goalsService.syncConnectedGoals(userId, { type: 'books' });
 }
 
 export async function deleteBook(userId: string, bookId: string): Promise<void> {

@@ -121,7 +121,29 @@ const ActivityItem = ({
               )}
             </div>
           ) : (
-            <>
+            <div className="space-y-4">
+              {/* Optional Duration Field for all types except time-specific ones */}
+              {activity.type !== 'time_minutes' && (
+                <div className="flex items-center gap-2">
+                  <div className="flex flex-col gap-1">
+                    <label className="text-[10px] font-semibold uppercase text-muted-foreground ml-1">Time Spent</label>
+                    <div className="flex items-center gap-2">
+                      <Input
+                        type="number"
+                        placeholder="0"
+                        className="w-20 h-9"
+                        value={metadata?.duration_minutes || ''}
+                        onChange={(e) => onChange({
+                          ...data,
+                          metadata: { ...metadata, duration_minutes: parseInt(e.target.value) || 0 }
+                        })}
+                      />
+                      <span className="text-xs text-muted-foreground">min</span>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {activity.type === 'time_minutes' && (
                 <div className="flex items-center gap-2">
                   <Input
@@ -147,18 +169,24 @@ const ActivityItem = ({
                 </div>
               )}
               {activity.type === 'number' && (
-                <div className="flex items-center gap-2">
-                  <Input
-                    type="number"
-                    placeholder="0"
-                    className="w-24 h-9"
-                    value={value || ''}
-                    onChange={(e) => onChange({ ...data, value: parseInt(e.target.value) || 0 })}
-                  />
-                  {activity.unit && <span className="text-sm text-muted-foreground">{activity.unit}</span>}
+                <div className="flex flex-col gap-1">
+                  <label className="text-[10px] font-semibold uppercase text-muted-foreground ml-1">
+                    {activity.unit || 'Units'} Completed
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <Input
+                      type="number"
+                      placeholder="0"
+                      step="0.1"
+                      className="w-24 h-9"
+                      value={value || ''}
+                      onChange={(e) => onChange({ ...data, value: parseFloat(e.target.value) || 0 })}
+                    />
+                    {activity.unit && <span className="text-sm text-muted-foreground">{activity.unit}</span>}
+                  </div>
                 </div>
               )}
-            </>
+            </div>
           )}
 
           <Textarea
@@ -228,7 +256,10 @@ export default function CheckInPage() {
               done: true,
               value: existingItem.value !== null ? Number(existingItem.value) : (existingItem.duration_minutes || 0),
               note: existingItem.note || '',
-              metadata: existingItem.metadata || {},
+              metadata: {
+                ...(existingItem.metadata || {}),
+                duration_minutes: existingItem.duration_minutes
+              },
             });
           } else {
             newData.set(activity.id, {
@@ -265,7 +296,9 @@ export default function CheckInPage() {
         .map(data => ({
           activity_id: data.activity.id,
           status: 'done' as const,
-          duration_minutes: data.activity.type === 'time_minutes' ? data.value : undefined,
+          duration_minutes: data.activity.type === 'time_minutes'
+            ? data.value
+            : (data.metadata?.duration_minutes || undefined),
           value: data.activity.type !== 'time_minutes' ? data.value : undefined,
           note: data.note,
           metadata: data.metadata,

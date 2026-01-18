@@ -127,3 +127,39 @@ BEGIN
     DROP POLICY IF EXISTS "Users can delete their own books" ON books;
     CREATE POLICY "Users can delete their own books" ON books FOR DELETE USING (auth.uid() = user_id);
 END $$;
+
+-- Create goals table
+CREATE TABLE IF NOT EXISTS goals (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  description TEXT,
+  target_value NUMERIC NOT NULL,
+  current_value NUMERIC NOT NULL DEFAULT 0,
+  start_date DATE,
+  end_date DATE,
+  status TEXT NOT NULL CHECK (status IN ('active', 'paused', 'done', 'archived')) DEFAULT 'active',
+  connection_type TEXT CHECK (connection_type IN ('manual', 'activity', 'book_count', 'book_pages')) DEFAULT 'manual',
+  connection_id UUID, -- references activity id if connection_type is activity
+  connection_metric TEXT CHECK (connection_metric IN ('count', 'sum_value', 'sum_duration')) DEFAULT 'count',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Set up Row Level Security for goals
+ALTER TABLE goals ENABLE ROW LEVEL SECURITY;
+
+DO $$ 
+BEGIN
+    DROP POLICY IF EXISTS "Users can view their own goals" ON goals;
+    CREATE POLICY "Users can view their own goals" ON goals FOR SELECT USING (auth.uid() = user_id);
+    
+    DROP POLICY IF EXISTS "Users can insert their own goals" ON goals;
+    CREATE POLICY "Users can insert their own goals" ON goals FOR INSERT WITH CHECK (auth.uid() = user_id);
+    
+    DROP POLICY IF EXISTS "Users can update their own goals" ON goals;
+    CREATE POLICY "Users can update their own goals" ON goals FOR UPDATE USING (auth.uid() = user_id);
+    
+    DROP POLICY IF EXISTS "Users can delete their own goals" ON goals;
+    CREATE POLICY "Users can delete their own goals" ON goals FOR DELETE USING (auth.uid() = user_id);
+END $$;

@@ -1,5 +1,6 @@
 import { createClient } from './client';
 import type { DailyLog, DailyLogItem } from '@/lib/types';
+import { goalsService } from './goals';
 
 export async function getDailyLog(userId: string, date: string): Promise<{ log: DailyLog | null; items: DailyLogItem[] }> {
     const supabase = createClient();
@@ -101,6 +102,12 @@ export async function saveDailyLog(
         if (insertError) {
             console.error('Error inserting daily log items:', insertError);
             throw insertError;
+        }
+
+        // Sync affected goals
+        const affectedActivityIds = Array.from(new Set(items.map(item => item.activity_id)));
+        for (const activityId of affectedActivityIds) {
+            await goalsService.syncConnectedGoals(userId, { type: 'activity', id: activityId });
         }
     }
 }

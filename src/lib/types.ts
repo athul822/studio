@@ -62,6 +62,9 @@ export type Goal = {
   target_value: number;
   current_value: number;
   status: 'active' | 'paused' | 'done' | 'archived';
+  connection_type: 'manual' | 'activity' | 'book_count' | 'book_pages';
+  connection_id?: string;
+  connection_metric?: 'count' | 'sum_value' | 'sum_duration';
   created_at: string;
   updated_at: string;
 };
