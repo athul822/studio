@@ -11,17 +11,18 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { ActivityForm, type ActivityFormValues } from "@/components/settings/activity-form";
+import { BookManager } from "@/components/settings/book-manager";
 import type { Activity as ActivityType } from "@/lib/types";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+    AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { getActivities, addActivity, updateActivity, deleteActivity } from "@/lib/services/activity-service";
 import { useAuth } from "@/hooks/use-auth";
@@ -29,8 +30,8 @@ import { useToast } from "@/hooks/use-toast";
 
 
 function ActivityIcon({ name, className }: { name: string, className?: string }) {
-  const Icon = (LucideIcons as any)[name] || LucideIcons.Activity;
-  return <Icon className={className} />;
+    const Icon = (LucideIcons as any)[name] || LucideIcons.Activity;
+    return <Icon className={className} />;
 }
 
 const ActivitySettings = () => {
@@ -47,7 +48,7 @@ const ActivitySettings = () => {
             });
         }
     }, [user]);
-    
+
     const handleAddActivity = async (data: ActivityFormValues) => {
         if (!user) return;
         const newActivityData = {
@@ -75,10 +76,10 @@ const ActivitySettings = () => {
         if (!user) return;
         try {
             await updateActivity(user.id, activityId, data);
-            setActivities(prev => prev.map(activity => 
-                activity.id === activityId 
-                ? { ...activity, ...data, updated_at: new Date().toISOString() } 
-                : activity
+            setActivities(prev => prev.map(activity =>
+                activity.id === activityId
+                    ? { ...activity, ...data, updated_at: new Date().toISOString() }
+                    : activity
             ));
             toast({ title: "Activity Updated", description: "Your activity has been updated." });
         } catch (error) {
@@ -100,8 +101,8 @@ const ActivitySettings = () => {
     return (
         <Card>
             <CardHeader>
-                <CardTitle className="flex items-center gap-2"><Activity className="h-5 w-5 text-primary"/>Manage Activities</CardTitle>
-                 <CardDescription>Add, edit, or remove your trackable activities.</CardDescription>
+                <CardTitle className="flex items-center gap-2"><Activity className="h-5 w-5 text-primary" />Manage Activities</CardTitle>
+                <CardDescription>Add, edit, or remove your trackable activities.</CardDescription>
             </CardHeader>
             <CardContent>
                 {loading ? (
@@ -114,42 +115,32 @@ const ActivitySettings = () => {
                             <div key={activity.id} className="flex items-center justify-between rounded-lg border p-3">
                                 <div className="flex items-center gap-3">
                                     <ActivityIcon name={activity.icon} className={`h-5 w-5 ${activity.color}`} />
-                                    <span className="text-sm font-medium">{activity.name}</span>
-                                    <Badge variant={activity.is_active ? "secondary" : "outline"}>{activity.is_active ? 'Active' : 'Inactive'}</Badge>
+                                    <div className="flex flex-col">
+                                        <span className="text-sm font-medium">{activity.name}</span>
+                                        <span className="text-xs text-muted-foreground capitalize">{activity.category} • {activity.type.replace('_', ' ')}</span>
+                                    </div>
+                                    <Badge variant={activity.is_active ? "secondary" : "outline"} className="h-fit">
+                                        {activity.is_active ? 'Active' : 'Inactive'}
+                                    </Badge>
                                 </div>
                                 <div className="flex items-center gap-1">
-                                    <ActivityForm activity={activity} onSave={(data) => handleEditActivity(activity.id, data)}>
+                                    <ActivityForm
+                                        activity={activity}
+                                        onSave={(data) => handleEditActivity(activity.id, data)}
+                                        onDelete={handleDeleteActivity}
+                                    >
                                         <Button variant="ghost" size="icon" className="h-8 w-8">
-                                            <Edit className="h-4 w-4"/>
+                                            <Edit className="h-4 w-4" />
                                         </Button>
                                     </ActivityForm>
-                                    <AlertDialog>
-                                        <AlertDialogTrigger asChild>
-                                            <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive/80 hover:text-destructive">
-                                                <Trash2 className="h-4 w-4"/>
-                                            </Button>
-                                        </AlertDialogTrigger>
-                                        <AlertDialogContent>
-                                            <AlertDialogHeader>
-                                                <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-                                                <AlertDialogDescription>
-                                                    This action cannot be undone. This will permanently delete this activity.
-                                                </AlertDialogDescription>
-                                            </AlertDialogHeader>
-                                            <AlertDialogFooter>
-                                                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                                <AlertDialogAction onClick={() => handleDeleteActivity(activity.id)}>Delete</AlertDialogAction>
-                                            </AlertDialogFooter>
-                                        </AlertDialogContent>
-                                    </AlertDialog>
                                 </div>
                             </div>
                         ))}
                     </div>
                 )}
-                 <ActivityForm onSave={handleAddActivity}>
+                <ActivityForm onSave={handleAddActivity}>
                     <Button className="mt-4 w-full">
-                        <PlusCircle className="mr-2 h-4 w-4"/>
+                        <PlusCircle className="mr-2 h-4 w-4" />
                         Add New Activity
                     </Button>
                 </ActivityForm>
@@ -162,7 +153,7 @@ const PreferencesSettings = () => {
     return (
         <Card>
             <CardHeader>
-                <CardTitle className="flex items-center gap-2"><SlidersHorizontal className="h-5 w-5 text-primary"/>Preferences</CardTitle>
+                <CardTitle className="flex items-center gap-2"><SlidersHorizontal className="h-5 w-5 text-primary" />Preferences</CardTitle>
                 <CardDescription>Customize your LifeSync experience.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -192,12 +183,12 @@ const AboutSection = () => {
     return (
         <Card>
             <CardHeader>
-                <CardTitle className="flex items-center gap-2"><Info className="h-5 w-5 text-primary"/>About</CardTitle>
+                <CardTitle className="flex items-center gap-2"><Info className="h-5 w-5 text-primary" />About</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
                 <p className="text-sm text-muted-foreground">LifeSync v1.0.0</p>
                 <Button variant="outline" className="w-full">Seed Mock Data</Button>
-                 <Button variant="destructive" className="w-full" onClick={logout}>Log Out</Button>
+                <Button variant="destructive" className="w-full" onClick={logout}>Log Out</Button>
             </CardContent>
         </Card>
     )
@@ -205,19 +196,20 @@ const AboutSection = () => {
 
 
 export default function SettingsPage() {
-  return (
-    <div className="p-4 space-y-4">
-      <h1 className="text-2xl font-bold font-headline flex items-center gap-2">
-        <SettingsIcon className="h-6 w-6 text-primary"/>
-        Settings
-      </h1>
+    return (
+        <div className="p-4 space-y-4">
+            <h1 className="text-2xl font-bold font-headline flex items-center gap-2">
+                <SettingsIcon className="h-6 w-6 text-primary" />
+                Settings
+            </h1>
 
-      <div className="space-y-4">
-        <ActivitySettings />
-        <PreferencesSettings />
-        <IntelligentReminder />
-        <AboutSection />
-      </div>
-    </div>
-  );
+            <div className="space-y-4">
+                <ActivitySettings />
+                <BookManager />
+                <PreferencesSettings />
+                <IntelligentReminder />
+                <AboutSection />
+            </div>
+        </div>
+    );
 }
