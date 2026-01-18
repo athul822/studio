@@ -45,6 +45,7 @@ export async function saveDailyLog(
         duration_minutes?: number;
         value?: number;
         note?: string;
+        metadata?: Record<string, any>;
     }>,
     reflection?: string,
     mood?: number,
@@ -117,6 +118,7 @@ export async function copyDailyLog(userId: string, fromDate: string, toDate: str
         duration_minutes: item.duration_minutes,
         value: item.value,
         note: item.note,
+        metadata: item.metadata,
     }));
 
     await saveDailyLog(userId, toDate, itemsToCopy, log.reflection, log.mood, log.energy);

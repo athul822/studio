@@ -78,6 +78,10 @@ const PRESET_COLORS = [
   { name: "Rose", class: "text-rose-500", bg: "bg-rose-500" },
 ];
 
+const PRESET_CATEGORIES = [
+  "Health", "Fitness", "Work", "Productivity", "Learning", "Reading", "Mindfulness", "Hobbies", "Social", "Home"
+];
+
 const defaultFormValues = {
   name: "",
   category: "",
@@ -168,9 +172,33 @@ export function ActivityForm({ activity, children, onSave, onDelete }: ActivityF
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Category</FormLabel>
-                  <FormControl>
-                    <Input placeholder="e.g. Health" {...field} />
-                  </FormControl>
+                  <div className="flex flex-col gap-2">
+                    <Select
+                      onValueChange={(val) => {
+                        if (val !== "custom") field.onChange(val);
+                      }}
+                      defaultValue={PRESET_CATEGORIES.includes(field.value) ? field.value : "custom"}
+                    >
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select a category" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {PRESET_CATEGORIES.map(cat => (
+                          <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                        ))}
+                        <SelectItem value="custom">Custom...</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    {(!PRESET_CATEGORIES.includes(field.value) || field.value === "") && (
+                      <Input
+                        placeholder="Type custom category..."
+                        value={field.value}
+                        onChange={(e) => field.onChange(e.target.value)}
+                      />
+                    )}
+                  </div>
                   <FormMessage />
                 </FormItem>
               )}

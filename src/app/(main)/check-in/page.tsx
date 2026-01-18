@@ -16,6 +16,9 @@ import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
 import { getActivities } from '@/lib/services/activity-service';
 import { getDailyLog, saveDailyLog, copyDailyLog } from '@/lib/supabase/daily-logs';
+import { getBooks, updateBook } from '@/lib/supabase/books';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Book as BookIcon } from 'lucide-react';
 
 function ActivityIcon({ name, className }: { name: string, className?: string }) {
   const Icon = (LucideIcons as any)[name] || LucideIcons.Activity;
@@ -27,23 +30,30 @@ interface ActivityItemData {
   done: boolean;
   value?: number;
   note?: string;
+  metadata?: Record<string, any>;
 }
 
 const ActivityItem = ({
   data,
+  books = [],
   onChange
 }: {
   data: ActivityItemData;
+  books?: any[];
   onChange: (updated: ActivityItemData) => void;
 }) => {
-  const { activity, done, value, note } = data;
+  const { activity, done, value, note, metadata } = data;
+  const isReading = activity.category.toLowerCase() === 'reading';
 
   return (
     <div className="flex flex-col gap-3 rounded-lg border p-4 transition-colors data-[done=true]:bg-muted/50" data-done={done}>
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
           <ActivityIcon name={activity.icon} className={`h-6 w-6 ${activity.color}`} />
-          <span className="font-medium">{activity.name}</span>
+          <div className="flex flex-col">
+            <span className="font-medium">{activity.name}</span>
+            <span className="text-xs text-muted-foreground">{activity.category}</span>
+          </div>
         </div>
         <Switch
           checked={done}
@@ -51,47 +61,109 @@ const ActivityItem = ({
         />
       </div>
       {done && (
-        <div className="space-y-3 pl-9">
-          {activity.type === 'time_minutes' && (
-            <div className="flex items-center gap-2">
-              <Input
-                type="number"
-                placeholder="0"
-                className="w-20 h-9"
-                value={value || ''}
-                onChange={(e) => onChange({ ...data, value: parseInt(e.target.value) || 0 })}
-              />
-              <span className="text-sm text-muted-foreground">{activity.unit || 'minutes'}</span>
+        <div className="space-y-4 pl-9">
+          {isReading ? (
+            <div className="space-y-3">
+              <div className="space-y-2">
+                <label className="text-xs font-medium text-muted-foreground">Select Book</label>
+                <Select
+                  value={metadata?.book_id || ""}
+                  onValueChange={(val) => {
+                    const book = books.find(b => b.id === val);
+                    onChange({
+                      ...data,
+                      metadata: {
+                        ...metadata,
+                        book_id: val,
+                        start_page: book?.current_page || 0
+                      }
+                    });
+                  }}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="Choose a book..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {books.map(book => (
+                      <SelectItem key={book.id} value={book.id}>{book.title}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {metadata?.book_id && (
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-medium text-muted-foreground">From Page</label>
+                    <Input
+                      type="number"
+                      value={metadata.start_page ?? ""}
+                      onChange={(e) => onChange({ ...data, metadata: { ...metadata, start_page: parseInt(e.target.value) || 0 } })}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-medium text-muted-foreground">To Page</label>
+                    <Input
+                      type="number"
+                      value={metadata.end_page ?? ""}
+                      onChange={(e) => {
+                        const end = parseInt(e.target.value) || 0;
+                        const start = metadata.start_page || 0;
+                        onChange({
+                          ...data,
+                          value: Math.max(0, end - start),
+                          metadata: { ...metadata, end_page: end }
+                        });
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
             </div>
+          ) : (
+            <>
+              {activity.type === 'time_minutes' && (
+                <div className="flex items-center gap-2">
+                  <Input
+                    type="number"
+                    placeholder="0"
+                    className="w-20 h-9"
+                    value={value || ''}
+                    onChange={(e) => onChange({ ...data, value: parseInt(e.target.value) || 0 })}
+                  />
+                  <span className="text-sm text-muted-foreground">{activity.unit || 'minutes'}</span>
+                </div>
+              )}
+              {activity.type === 'progress_percent' && (
+                <div className="flex items-center gap-3">
+                  <Slider
+                    value={[value || 0]}
+                    max={100}
+                    step={1}
+                    className="flex-1"
+                    onValueChange={(vals) => onChange({ ...data, value: vals[0] })}
+                  />
+                  <span className="text-sm font-medium w-12 text-right">{value || 0}%</span>
+                </div>
+              )}
+              {activity.type === 'number' && (
+                <div className="flex items-center gap-2">
+                  <Input
+                    type="number"
+                    placeholder="0"
+                    className="w-24 h-9"
+                    value={value || ''}
+                    onChange={(e) => onChange({ ...data, value: parseInt(e.target.value) || 0 })}
+                  />
+                  {activity.unit && <span className="text-sm text-muted-foreground">{activity.unit}</span>}
+                </div>
+              )}
+            </>
           )}
-          {activity.type === 'progress_percent' && (
-            <div className="flex items-center gap-3">
-              <Slider
-                value={[value || 0]}
-                max={100}
-                step={1}
-                className="flex-1"
-                onValueChange={(vals) => onChange({ ...data, value: vals[0] })}
-              />
-              <span className="text-sm font-medium w-12 text-right">{value || 0}%</span>
-            </div>
-          )}
-          {activity.type === 'number' && (
-            <div className="flex items-center gap-2">
-              <Input
-                type="number"
-                placeholder="0"
-                className="w-24 h-9"
-                value={value || ''}
-                onChange={(e) => onChange({ ...data, value: parseInt(e.target.value) || 0 })}
-              />
-              {activity.unit && <span className="text-sm text-muted-foreground">{activity.unit}</span>}
-            </div>
-          )}
+
           <Textarea
-            placeholder="Add a note..."
-            className="text-sm"
-            rows={2}
+            placeholder={isReading ? "What did you read today?" : "Add a note..."}
+            className="text-sm min-h-[80px]"
             value={note || ''}
             onChange={(e) => onChange({ ...data, note: e.target.value })}
           />
@@ -105,6 +177,7 @@ const ActivityItem = ({
 export default function CheckInPage() {
   const [date, setDate] = useState<Date>(new Date());
   const [activities, setActivities] = useState<Activity[]>([]);
+  const [books, setBooks] = useState<any[]>([]);
   const [activityData, setActivityData] = useState<Map<string, ActivityItemData>>(new Map());
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -114,9 +187,13 @@ export default function CheckInPage() {
   // Fetch activities on mount
   useEffect(() => {
     if (user) {
-      getActivities(user.id).then(data => {
-        const activeActivities = data.filter(a => a.is_active);
+      Promise.all([
+        getActivities(user.id),
+        getBooks(user.id)
+      ]).then(([activitiesData, booksData]) => {
+        const activeActivities = activitiesData.filter(a => a.is_active);
         setActivities(activeActivities);
+        setBooks(booksData);
 
         // Initialize activity data
         const initialData = new Map<string, ActivityItemData>();
@@ -126,6 +203,7 @@ export default function CheckInPage() {
             done: false,
             value: 0,
             note: '',
+            metadata: {},
           });
         });
         setActivityData(initialData);
@@ -150,6 +228,7 @@ export default function CheckInPage() {
               done: true,
               value: existingItem.value !== null ? Number(existingItem.value) : (existingItem.duration_minutes || 0),
               note: existingItem.note || '',
+              metadata: existingItem.metadata || {},
             });
           } else {
             newData.set(activity.id, {
@@ -157,6 +236,7 @@ export default function CheckInPage() {
               done: false,
               value: 0,
               note: '',
+              metadata: {},
             });
           }
         });
@@ -188,9 +268,19 @@ export default function CheckInPage() {
           duration_minutes: data.activity.type === 'time_minutes' ? data.value : undefined,
           value: data.activity.type !== 'time_minutes' ? data.value : undefined,
           note: data.note,
+          metadata: data.metadata,
         }));
 
       await saveDailyLog(user.id, dateStr, items);
+
+      // Also update book progress if applicable
+      for (const item of items) {
+        if (item.metadata?.book_id && item.metadata?.end_page) {
+          await updateBook(user.id, item.metadata.book_id, {
+            current_page: item.metadata.end_page
+          });
+        }
+      }
 
       toast({
         title: "Check-in Saved!",
@@ -230,6 +320,7 @@ export default function CheckInPage() {
             done: true,
             value: existingItem.value !== null ? Number(existingItem.value) : (existingItem.duration_minutes || 0),
             note: existingItem.note || '',
+            metadata: existingItem.metadata || {},
           });
         } else {
           newData.set(activity.id, {
@@ -237,6 +328,7 @@ export default function CheckInPage() {
             done: false,
             value: 0,
             note: '',
+            metadata: {},
           });
         }
       });
@@ -302,6 +394,7 @@ export default function CheckInPage() {
             <ActivityItem
               key={data.activity.id}
               data={data}
+              books={books}
               onChange={(updated) => handleActivityChange(data.activity.id, updated)}
             />
           ))

@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { ActivityForm, type ActivityFormValues } from "@/components/settings/activity-form";
+import { BookManager } from "@/components/settings/book-manager";
 import type { Activity as ActivityType } from "@/lib/types";
 import {
     AlertDialog,
@@ -204,6 +205,7 @@ export default function SettingsPage() {
 
             <div className="space-y-4">
                 <ActivitySettings />
+                <BookManager />
                 <PreferencesSettings />
                 <IntelligentReminder />
                 <AboutSection />

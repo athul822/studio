@@ -35,6 +35,19 @@ export type DailyLogItem = {
   duration_minutes?: number;
   value?: number;
   note?: string;
+  metadata?: Record<string, any>;
+  created_at: string;
+  updated_at: string;
+};
+
+export type Book = {
+  id: string;
+  user_id: string;
+  title: string;
+  author?: string;
+  total_pages: number;
+  current_page: number;
+  status: 'reading' | 'finished' | 'want_to_read';
   created_at: string;
   updated_at: string;
 };
