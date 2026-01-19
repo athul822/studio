@@ -33,8 +33,9 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
-import { getBooks, addBook, updateBook, deleteBook } from "@/lib/supabase/books";
+import { getBooks, addBook, updateBook, deleteBook, getBookNotes } from "@/lib/supabase/books";
 import type { Book } from "@/lib/types";
+import { format } from "date-fns";
 
 export function BookManager() {
     const { user } = useAuth();
@@ -43,6 +44,9 @@ export function BookManager() {
     const [loading, setLoading] = useState(true);
     const [open, setOpen] = useState(false);
     const [editingBook, setEditingBook] = useState<Book | null>(null);
+    const [selectedBook, setSelectedBook] = useState<Book | null>(null);
+    const [bookNotes, setBookNotes] = useState<any[]>([]);
+    const [loadingNotes, setLoadingNotes] = useState(false);
 
     const [formData, setFormData] = useState({
         title: "",
@@ -73,7 +77,8 @@ export function BookManager() {
         setOpen(true);
     };
 
-    const handleOpenEdit = (book: Book) => {
+    const handleOpenEdit = (e: React.MouseEvent, book: Book) => {
+        e.stopPropagation();
         setEditingBook(book);
         setFormData({
             title: book.title,
@@ -83,6 +88,19 @@ export function BookManager() {
             status: book.status,
         });
         setOpen(true);
+    };
+
+    const handleViewDetails = async (book: Book) => {
+        setSelectedBook(book);
+        setLoadingNotes(true);
+        try {
+            const notes = await getBookNotes(book.id);
+            setBookNotes(notes);
+        } catch (error) {
+            console.error("Error loading book notes:", error);
+        } finally {
+            setLoadingNotes(false);
+        }
     };
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -112,7 +130,8 @@ export function BookManager() {
         }
     };
 
-    const handleDelete = async (id: string) => {
+    const handleDelete = async (e: React.MouseEvent, id: string) => {
+        e.stopPropagation();
         if (!user) return;
         try {
             await deleteBook(user.id, id);
@@ -220,11 +239,15 @@ export function BookManager() {
                         books.map(book => {
                             const progress = Math.round((book.current_page / book.total_pages) * 100) || 0;
                             return (
-                                <div key={book.id} className="border rounded-lg p-4 space-y-3">
+                                <div
+                                    key={book.id}
+                                    className="border rounded-lg p-4 space-y-3 cursor-pointer hover:bg-muted/50 transition-colors group"
+                                    onClick={() => handleViewDetails(book)}
+                                >
                                     <div className="flex items-start justify-between">
                                         <div className="space-y-1">
                                             <div className="flex items-center gap-2">
-                                                <h4 className="font-semibold">{book.title}</h4>
+                                                <h4 className="font-semibold group-hover:text-primary transition-colors">{book.title}</h4>
                                                 <Badge variant={book.status === 'finished' ? 'secondary' : 'outline'}>
                                                     {book.status.replace(/_/g, ' ')}
                                                 </Badge>
@@ -232,10 +255,10 @@ export function BookManager() {
                                             <p className="text-sm text-muted-foreground">{book.author || "Unknown Author"}</p>
                                         </div>
                                         <div className="flex gap-1">
-                                            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleOpenEdit(book)}>
+                                            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={(e) => handleOpenEdit(e, book)}>
                                                 <Edit className="h-4 w-4" />
                                             </Button>
-                                            <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleDelete(book.id)}>
+                                            <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={(e) => handleDelete(e, book.id)}>
                                                 <Trash2 className="h-4 w-4" />
                                             </Button>
                                         </div>
@@ -252,6 +275,99 @@ export function BookManager() {
                         })
                     )}
                 </div>
+
+                {/* Details Dialog */}
+                <Dialog open={!!selectedBook} onOpenChange={(open) => !open && setSelectedBook(null)}>
+                    <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col p-0">
+                        {selectedBook && (
+                            <>
+                                <DialogHeader className="p-6 pb-4 border-b">
+                                    <div className="flex flex-col gap-1">
+                                        <DialogTitle className="text-2xl">{selectedBook.title}</DialogTitle>
+                                        <p className="text-muted-foreground">{selectedBook.author}</p>
+                                        <div className="flex items-center gap-2 mt-2">
+                                            <Badge variant={selectedBook.status === 'finished' ? 'secondary' : 'default'}>
+                                                {selectedBook.status.replace(/_/g, ' ')}
+                                            </Badge>
+                                            <span className="text-xs text-muted-foreground">
+                                                Added {format(new Date(selectedBook.created_at), 'MMM d, yyyy')}
+                                            </span>
+                                            {selectedBook.finished_at && (
+                                                <span className="text-xs text-green-600 font-medium">
+                                                    Finished {format(new Date(selectedBook.finished_at), 'MMM d, yyyy')}
+                                                </span>
+                                            )}
+                                        </div>
+                                    </div>
+                                </DialogHeader>
+                                <div className="flex-1 overflow-y-auto p-6 space-y-6">
+                                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                                        <div className="p-3 bg-muted rounded-lg text-center">
+                                            <p className="text-[10px] uppercase font-bold text-muted-foreground">Total Pages</p>
+                                            <p className="text-xl font-bold">{selectedBook.total_pages}</p>
+                                        </div>
+                                        <div className="p-3 bg-muted rounded-lg text-center">
+                                            <p className="text-[10px] uppercase font-bold text-muted-foreground">Read</p>
+                                            <p className="text-xl font-bold">{selectedBook.current_page}</p>
+                                        </div>
+                                        <div className="p-3 bg-muted rounded-lg text-center">
+                                            <p className="text-[10px] uppercase font-bold text-muted-foreground">Goal Progress</p>
+                                            <p className="text-xl font-bold">{Math.round((selectedBook.current_page / selectedBook.total_pages) * 100)}%</p>
+                                        </div>
+                                        <div className="p-3 bg-muted rounded-lg text-center">
+                                            <p className="text-[10px] uppercase font-bold text-muted-foreground">Left</p>
+                                            <p className="text-xl font-bold">{Math.max(0, selectedBook.total_pages - selectedBook.current_page)}</p>
+                                        </div>
+                                    </div>
+
+                                    <div className="space-y-4">
+                                        <h3 className="font-semibold flex items-center gap-2">
+                                            <BookOpen className="h-4 w-4" />
+                                            Reading Notes
+                                        </h3>
+
+                                        {loadingNotes ? (
+                                            <div className="flex justify-center p-8">
+                                                <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                                            </div>
+                                        ) : bookNotes.length === 0 ? (
+                                            <div className="text-center py-8 p-4 border border-dashed rounded-lg text-muted-foreground text-sm">
+                                                No notes found for this book yet.
+                                                <p className="text-[10px]">Notes are added during your daily check-ins.</p>
+                                            </div>
+                                        ) : (
+                                            <div className="space-y-4">
+                                                {bookNotes.map((note) => (
+                                                    <div key={note.id} className="border rounded-lg p-4 space-y-2 relative overflow-hidden group">
+                                                        <div className="flex items-center justify-between">
+                                                            <div className="flex items-center gap-2">
+                                                                <span className="text-xs font-bold text-primary">
+                                                                    {format(new Date(note.date || note.created_at), 'MMM d')}
+                                                                </span>
+                                                                {note.metadata?.start_page !== undefined && note.metadata?.end_page !== undefined && (
+                                                                    <Badge variant="outline" className="text-[10px]">
+                                                                        p. {note.metadata.start_page} → {note.metadata.end_page}
+                                                                    </Badge>
+                                                                )}
+                                                            </div>
+                                                            <span className="text-[10px] text-muted-foreground">
+                                                                {format(new Date(note.created_at), 'h:mm a')}
+                                                            </span>
+                                                        </div>
+                                                        <p className="text-sm whitespace-pre-wrap leading-relaxed">{note.note}</p>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                                <DialogFooter className="p-4 border-t sm:justify-start">
+                                    <Button variant="outline" onClick={() => setSelectedBook(null)}>Close</Button>
+                                </DialogFooter>
+                            </>
+                        )}
+                    </DialogContent>
+                </Dialog>
             </CardContent>
         </Card>
     );

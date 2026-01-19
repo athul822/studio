@@ -89,3 +89,36 @@ export async function deleteBook(userId: string, bookId: string): Promise<void> 
         throw error;
     }
 }
+
+export async function getBookNotes(bookId: string) {
+    const supabase = createClient();
+    const { data, error } = await supabase
+        .from('daily_log_items')
+        .select(`
+            id,
+            note,
+            value,
+            metadata,
+            created_at,
+            daily_logs (
+                date
+            )
+        `)
+        .eq('metadata->>book_id', bookId)
+        .not('note', 'is', null)
+        .order('created_at', { ascending: false });
+
+    if (error) {
+        console.error('Error fetching book notes:', error);
+        return [];
+    }
+
+    return data.map(item => ({
+        id: item.id,
+        note: item.note,
+        pages_read: item.value,
+        date: (item.daily_logs as any)?.date,
+        created_at: item.created_at,
+        metadata: item.metadata
+    }));
+}
