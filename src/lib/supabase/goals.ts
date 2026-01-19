@@ -126,11 +126,30 @@ export const goalsService = {
     async refreshGoalFromBooks(goalId: string, type: 'book_count' | 'book_pages') {
         const supabase = createClient();
 
+        // Fetch goal to get date range
+        const { data: goal } = await supabase
+            .from('goals')
+            .select('start_date, end_date')
+            .eq('id', goalId)
+            .single();
+
         if (type === 'book_count') {
-            const { count, error } = await supabase
+            let query = supabase
                 .from('books')
                 .select('*', { count: 'exact', head: true })
                 .eq('status', 'finished');
+
+            if (goal?.start_date) {
+                query = query.gte('finished_at', goal.start_date);
+            }
+            if (goal?.end_date) {
+                // End of day for end_date
+                const end = new Date(goal.end_date);
+                end.setHours(23, 59, 59, 999);
+                query = query.lte('finished_at', end.toISOString());
+            }
+
+            const { count, error } = await query;
 
             if (error) throw error;
             return this.updateGoal(goalId, { current_value: count || 0 });

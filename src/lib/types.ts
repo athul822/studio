@@ -48,6 +48,7 @@ export type Book = {
   total_pages: number;
   current_page: number;
   status: 'reading' | 'finished' | 'want_to_read';
+  finished_at?: string;
   created_at: string;
   updated_at: string;
 };

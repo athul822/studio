@@ -27,6 +27,7 @@ export async function addBook(userId: string, book: Partial<Book>): Promise<stri
             ...book,
             current_page: book.current_page || 0,
             status: book.status || 'reading',
+            finished_at: (book.status === 'finished' && !book.finished_at) ? new Date().toISOString() : book.finished_at,
         })
         .select()
         .single();
@@ -43,6 +44,21 @@ export async function addBook(userId: string, book: Partial<Book>): Promise<stri
 
 export async function updateBook(userId: string, bookId: string, updates: Partial<Book>): Promise<void> {
     const supabase = createClient();
+
+    // If current_page is being updated, check if we should finish the book
+    if (updates.current_page !== undefined) {
+        const { data: book } = await supabase
+            .from('books')
+            .select('total_pages, status')
+            .eq('id', bookId)
+            .single();
+
+        if (book && updates.current_page >= book.total_pages && book.status !== 'finished') {
+            updates.status = 'finished';
+            updates.finished_at = new Date().toISOString();
+        }
+    }
+
     const { error } = await supabase
         .from('books')
         .update({
