@@ -163,3 +163,21 @@ BEGIN
     DROP POLICY IF EXISTS "Users can delete their own goals" ON goals;
     CREATE POLICY "Users can delete their own goals" ON goals FOR DELETE USING (auth.uid() = user_id);
 END $$;
+
+ALTER TABLE goals 
+ADD COLUMN IF NOT EXISTS connection_metric TEXT 
+CHECK (connection_metric IN ('count', 'sum_value', 'sum_duration')) 
+DEFAULT 'count';
+
+
+ALTER TABLE daily_log_items 
+ADD COLUMN IF NOT EXISTS metadata JSONB DEFAULT '{}'::jsonb;
+
+ALTER TABLE books 
+ADD COLUMN IF NOT EXISTS finished_at TIMESTAMPTZ;
+
+-- Optional: Mark existing finished books with their updated_at time 
+-- so they count towards your current goals
+UPDATE books 
+SET finished_at = updated_at 
+WHERE status = 'finished' AND finished_at IS NULL;

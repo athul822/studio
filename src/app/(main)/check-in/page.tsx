@@ -122,8 +122,8 @@ const ActivityItem = ({
             </div>
           ) : (
             <div className="space-y-4">
-              {/* Optional Duration Field for all types except time-specific ones */}
-              {activity.type !== 'time_minutes' && (
+              {/* Optional Duration Field for all types except time-specific ones and boolean ones */}
+              {activity.type !== 'time_minutes' && activity.type !== 'boolean' && (
                 <div className="flex items-center gap-2">
                   <div className="flex flex-col gap-1">
                     <label className="text-[10px] font-semibold uppercase text-muted-foreground ml-1">Time Spent</label>

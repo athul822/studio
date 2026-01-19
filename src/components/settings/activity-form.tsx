@@ -216,7 +216,7 @@ export function ActivityForm({ activity, children, onSave, onDelete }: ActivityF
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      <SelectItem value="boolean">Done / Not Done</SelectItem>
+                      <SelectItem value="boolean">Yes / No (Checkbox)</SelectItem>
                       <SelectItem value="time_minutes">Time (minutes)</SelectItem>
                       <SelectItem value="progress_percent">Progress (%)</SelectItem>
                       <SelectItem value="number">Number</SelectItem>

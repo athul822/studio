@@ -126,55 +126,61 @@ export default function GoalsPage() {
 
   return (
     <div className="p-4 space-y-4 pb-20">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
           <h1 className="text-2xl font-bold font-headline flex items-center gap-2">
             <Target className="h-6 w-6 text-primary" />
             Goals
           </h1>
-          <div className="flex items-center bg-muted rounded-lg p-1">
-            {years.map((year) => (
-              <button
-                key={year}
-                onClick={() => setSelectedYear(year)}
-                className={`px-3 py-1 text-sm font-medium rounded-md transition-all ${selectedYear === year
-                    ? "bg-background text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground"
-                  }`}
-              >
-                {year}
-              </button>
-            ))}
-          </div>
+          <Dialog
+            open={isDialogOpen}
+            onOpenChange={(open) => {
+              setIsDialogOpen(open);
+              if (!open) setEditingGoal(null);
+            }}
+          >
+            <DialogTrigger asChild>
+              <Button size="sm">
+                <PlusCircle className="mr-2 h-4 w-4" />
+                New Goal
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-[425px]">
+              <DialogHeader>
+                <DialogTitle>
+                  {editingGoal ? "Edit Goal" : "Create New Goal"}
+                </DialogTitle>
+              </DialogHeader>
+              <GoalForm
+                goal={editingGoal || undefined}
+                onSuccess={() => {
+                  setIsDialogOpen(false);
+                  setEditingGoal(null);
+                  fetchGoals();
+                }}
+                onCancel={() => {
+                  setIsDialogOpen(false);
+                  setEditingGoal(null);
+                }}
+              />
+            </DialogContent>
+          </Dialog>
         </div>
-        <Dialog open={isDialogOpen} onOpenChange={(open) => {
-          setIsDialogOpen(open);
-          if (!open) setEditingGoal(null);
-        }}>
-          <DialogTrigger asChild>
-            <Button size="sm">
-              <PlusCircle className="mr-2 h-4 w-4" />
-              New Goal
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="sm:max-w-[425px]">
-            <DialogHeader>
-              <DialogTitle>{editingGoal ? "Edit Goal" : "Create New Goal"}</DialogTitle>
-            </DialogHeader>
-            <GoalForm
-              goal={editingGoal || undefined}
-              onSuccess={() => {
-                setIsDialogOpen(false);
-                setEditingGoal(null);
-                fetchGoals();
-              }}
-              onCancel={() => {
-                setIsDialogOpen(false);
-                setEditingGoal(null);
-              }}
-            />
-          </DialogContent>
-        </Dialog>
+
+        <div className="flex items-center bg-muted rounded-lg p-1 w-fit">
+          {years.map((year) => (
+            <button
+              key={year}
+              onClick={() => setSelectedYear(year)}
+              className={`px-3 py-1 text-sm font-medium rounded-md transition-all ${selectedYear === year
+                  ? "bg-background text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
+                }`}
+            >
+              {year}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div className="grid gap-4">
