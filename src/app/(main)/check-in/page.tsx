@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
@@ -8,6 +8,22 @@ import type { Activity, DailyLogItem } from '@/lib/types';
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Save, Repeat, Loader2 } from 'lucide-react';
 import { format, addDays, subDays } from 'date-fns';
 import { Switch } from '@/components/ui/switch';
+import {
+  DndContext,
+  closestCenter,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  DragEndEvent
+} from '@dnd-kit/core';
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
+import { updateActivity } from '@/lib/services/activity-service';
 import { Input } from '@/components/ui/input';
 import { Slider } from '@/components/ui/slider';
 import { Textarea } from '@/components/ui/textarea';
@@ -19,6 +35,10 @@ import { getDailyLog, saveDailyLog, copyDailyLog } from '@/lib/supabase/daily-lo
 import { getBooks, updateBook } from '@/lib/supabase/books';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Book as BookIcon } from 'lucide-react';
+
+import { useSortable } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import { GripVertical } from 'lucide-react';
 
 function ActivityIcon({ name, className }: { name: string, className?: string }) {
   const Icon = (LucideIcons as any)[name] || LucideIcons.Activity;
@@ -36,31 +56,64 @@ interface ActivityItemData {
 const ActivityItem = ({
   data,
   books = [],
-  onChange
+  onChange,
+  isSortable = false,
+  dragHandleProps = {}
 }: {
   data: ActivityItemData;
   books?: any[];
   onChange: (updated: ActivityItemData) => void;
+  isSortable?: boolean;
+  dragHandleProps?: any;
 }) => {
   const { activity, done, value, note, metadata } = data;
   const isReading = activity.category.toLowerCase() === 'reading';
+  const [isExpanded, setIsExpanded] = useState(false);
+
+  // Auto-expand when checked, but allow manual toggle
+  useEffect(() => {
+    if (done) {
+      setIsExpanded(true);
+    }
+  }, [done]);
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border p-4 transition-colors data-[done=true]:bg-muted/50" data-done={done}>
+    <div
+      className="flex flex-col gap-3 rounded-lg border p-4 transition-colors data-[done=true]:bg-muted/50 relative group"
+      data-done={done}
+    >
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <ActivityIcon name={activity.icon} className={`h-6 w-6 ${activity.color}`} />
-          <div className="flex flex-col">
-            <span className="font-medium">{activity.name}</span>
-            <span className="text-xs text-muted-foreground">{activity.category}</span>
+        <div className="flex items-center gap-3 flex-1 min-w-0">
+          {isSortable && (
+            <div {...dragHandleProps} className="cursor-grab active:cursor-grabbing p-1 -ml-2 text-muted-foreground/50 hover:text-muted-foreground transition-colors">
+              <GripVertical className="h-4 w-4" />
+            </div>
+          )}
+          <div
+            className="flex items-center gap-3 cursor-pointer flex-1 min-w-0"
+            onClick={() => setIsExpanded(!isExpanded)}
+          >
+            <ActivityIcon name={activity.icon} className={`h-6 w-6 shrink-0 ${activity.color}`} />
+            <div className="flex flex-col truncate">
+              <span className="font-medium truncate">{activity.name}</span>
+              <span className="text-xs text-muted-foreground truncate">{activity.category}</span>
+            </div>
+            {(done || isExpanded) && (
+              <LucideIcons.ChevronDown
+                className={`h-4 w-4 text-muted-foreground transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`}
+              />
+            )}
           </div>
         </div>
         <Switch
           checked={done}
-          onCheckedChange={(checked) => onChange({ ...data, done: checked })}
+          onCheckedChange={(checked) => {
+            onChange({ ...data, done: checked });
+            if (checked) setIsExpanded(true);
+          }}
         />
       </div>
-      {done && (
+      {isExpanded && (
         <div className="space-y-4 pl-9">
           {isReading ? (
             <div className="space-y-3">
@@ -201,6 +254,46 @@ const ActivityItem = ({
   );
 };
 
+const SortableActivityItem = ({
+  id,
+  data,
+  books,
+  onChange
+}: {
+  id: string,
+  data: ActivityItemData,
+  books: any[],
+  onChange: (updated: ActivityItemData) => void
+}) => {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging
+  } = useSortable({ id });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    zIndex: isDragging ? 50 : undefined,
+    opacity: isDragging ? 0.5 : 1,
+  };
+
+  return (
+    <div ref={setNodeRef} style={style}>
+      <ActivityItem
+        data={data}
+        books={books}
+        onChange={onChange}
+        isSortable={true}
+        dragHandleProps={{ ...attributes, ...listeners }}
+      />
+    </div>
+  );
+};
+
 
 export default function CheckInPage() {
   const [date, setDate] = useState<Date>(new Date());
@@ -211,6 +304,18 @@ export default function CheckInPage() {
   const [saving, setSaving] = useState(false);
   const { toast } = useToast();
   const { user } = useAuth();
+
+  const sensors = useSensors(
+    useSensor(PointerSensor),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    })
+  );
+
+  const sortedActivityIds = useMemo(() => {
+    return Array.from(activityData.values())
+      .map(d => d.activity.id);
+  }, [activityData]);
 
   // Fetch activities on mount
   useEffect(() => {
@@ -381,6 +486,36 @@ export default function CheckInPage() {
     }
   };
 
+  const handleDragEnd = async (event: DragEndEvent) => {
+    const { active, over } = event;
+
+    if (over && active.id !== over.id) {
+      const oldIndex = sortedActivityIds.indexOf(active.id as string);
+      const newIndex = sortedActivityIds.indexOf(over.id as string);
+
+      const items = Array.from(activityData.values());
+      const newItems = arrayMove(items, oldIndex, newIndex);
+
+      const newMap = new Map<string, ActivityItemData>();
+      newItems.forEach(item => {
+        newMap.set(item.activity.id, item);
+      });
+
+      setActivityData(newMap);
+
+      // Persist new order
+      if (user) {
+        try {
+          await Promise.all(newItems.map((item, index) =>
+            updateActivity(user.id, item.activity.id, { sort_order: index })
+          ));
+        } catch (error) {
+          console.error("Failed to update sort order:", error);
+        }
+      }
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex justify-center items-center h-screen">
@@ -423,14 +558,26 @@ export default function CheckInPage() {
             <p className="text-sm">Add some activities in Settings to start tracking!</p>
           </div>
         ) : (
-          Array.from(activityData.values()).map(data => (
-            <ActivityItem
-              key={data.activity.id}
-              data={data}
-              books={books}
-              onChange={(updated) => handleActivityChange(data.activity.id, updated)}
-            />
-          ))
+          <DndContext
+            sensors={sensors}
+            collisionDetection={closestCenter}
+            onDragEnd={handleDragEnd}
+          >
+            <SortableContext
+              items={sortedActivityIds}
+              strategy={verticalListSortingStrategy}
+            >
+              {Array.from(activityData.values()).map(data => (
+                <SortableActivityItem
+                  key={data.activity.id}
+                  id={data.activity.id}
+                  data={data}
+                  books={books}
+                  onChange={(updated) => handleActivityChange(data.activity.id, updated)}
+                />
+              ))}
+            </SortableContext>
+          </DndContext>
         )}
       </div>
 
