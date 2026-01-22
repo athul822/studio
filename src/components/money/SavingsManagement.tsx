@@ -200,7 +200,7 @@ export function SavingsManagement({ userId, onClose }: { userId: string; onClose
 
             {/* Add Goal Modal */}
             <Dialog open={isAddModalOpen} onOpenChange={setIsAddModalOpen}>
-                <DialogContent className="sm:max-w-[400px] rounded-3xl">
+                <DialogContent className="sm:max-w-[400px] rounded-3xl max-h-[90vh] overflow-y-auto">
                     <DialogHeader>
                         <DialogTitle>New Savings Goal</DialogTitle>
                     </DialogHeader>
@@ -248,7 +248,7 @@ export function SavingsManagement({ userId, onClose }: { userId: string; onClose
 
             {/* Contribution Modal */}
             <Dialog open={isContributionModalOpen} onOpenChange={setIsContributionModalOpen}>
-                <DialogContent className="sm:max-w-[350px] rounded-3xl">
+                <DialogContent className="sm:max-w-[350px] rounded-3xl max-h-[90vh] overflow-y-auto">
                     <DialogHeader>
                         <DialogTitle>Add Savings</DialogTitle>
                     </DialogHeader>
