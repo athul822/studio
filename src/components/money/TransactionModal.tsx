@@ -28,16 +28,15 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import { Transaction, MoneySource } from "@/lib/types"; // Fix: added MoneySource import
-import { addTransaction, updateTransaction, deleteTransaction } from "@/lib/supabase/money";
+import { Transaction, MoneySource, DebtType, Debt } from "@/lib/types";
+import { addTransaction, updateTransaction, deleteTransaction, addDebt, getDebts } from "@/lib/supabase/money";
 import { useToast } from "@/hooks/use-toast";
 import { Trash2, QrCode, Smartphone } from "lucide-react";
 import { QRScannerModal } from "./QRScannerModal";
 import { UPIPaymentModal } from "./UPIPaymentModal";
 import { UPIParsedData } from "@/lib/utils/upi";
 import { Switch } from "@/components/ui/switch";
-import { addDebt } from "@/lib/supabase/money";
-import { DebtType } from "@/lib/types";
+import { useEffect } from "react";
 
 const transactionSchema = z.object({
     type: z.enum(["income", "expense", "transfer"]),
@@ -52,6 +51,7 @@ const transactionSchema = z.object({
     upi_name: z.string().optional(),
     is_debt: z.boolean().default(false),
     debt_person_name: z.string().optional(),
+    linked_debt_id: z.string().optional(),
 })
 
 type TransactionFormValues = z.infer<typeof transactionSchema>;
@@ -79,6 +79,15 @@ export function TransactionModal({
     const [isDeleting, setIsDeleting] = useState(false);
     const [isQRScannerOpen, setIsQRScannerOpen] = useState(false);
     const [isUPIPayModalOpen, setIsUPIPayModalOpen] = useState(false);
+    const [availableDebts, setAvailableDebts] = useState<Debt[]>([]);
+
+    useEffect(() => {
+        if (isOpen && userId) {
+            getDebts(userId).then(data => {
+                setAvailableDebts(data.filter(d => d.status === 'active'));
+            });
+        }
+    }, [isOpen, userId]);
 
     const form = useForm<TransactionFormValues>({
         resolver: zodResolver(transactionSchema),
@@ -93,6 +102,7 @@ export function TransactionModal({
             tags: initialData.tags?.join(', ') || "",
             is_debt: (initialData.metadata as any)?.is_debt || false,
             debt_person_name: (initialData.metadata as any)?.debt_person_name || "",
+            linked_debt_id: (initialData.metadata as any)?.linked_debt_id || "",
         } : {
             type: "expense",
             category: "Food",
@@ -103,6 +113,7 @@ export function TransactionModal({
             upi_name: "",
             is_debt: false,
             debt_person_name: "",
+            linked_debt_id: "",
         }
     });
 
@@ -155,7 +166,8 @@ export function TransactionModal({
                     upi_vpa: data.upi_vpa,
                     upi_name: data.upi_name,
                     is_debt: data.is_debt,
-                    debt_person_name: data.debt_person_name
+                    debt_person_name: data.debt_person_name,
+                    linked_debt_id: data.linked_debt_id
                 }
             };
 
@@ -411,20 +423,23 @@ export function TransactionModal({
                                                     {type === 'expense' ? 'Lent to someone?' : 'Borrowed from someone?'}
                                                 </FormLabel>
                                                 <div className="text-[10px] text-slate-500 font-medium">
-                                                    Track this as a debt/credit record
+                                                    Track this as a NEW debt/credit record
                                                 </div>
                                             </div>
                                             <FormControl>
                                                 <Switch
                                                     checked={field.value}
-                                                    onCheckedChange={field.onChange}
+                                                    onCheckedChange={(checked) => {
+                                                        field.onChange(checked);
+                                                        if (checked) form.setValue("linked_debt_id", "");
+                                                    }}
                                                 />
                                             </FormControl>
                                         </FormItem>
                                     )}
                                 />
 
-                                {isDebt && (
+                                {isDebt ? (
                                     <FormField
                                         control={form.control}
                                         name="debt_person_name"
@@ -435,6 +450,39 @@ export function TransactionModal({
                                                     <Input placeholder="Who is this with?" className="bg-white" {...field} />
                                                 </FormControl>
                                                 <FormMessage />
+                                            </FormItem>
+                                        )}
+                                    />
+                                ) : (
+                                    <FormField
+                                        control={form.control}
+                                        name="linked_debt_id"
+                                        render={({ field }) => (
+                                            <FormItem>
+                                                <FormLabel className="text-[10px] text-slate-400 font-bold uppercase">
+                                                    {type === 'income' ? 'Is this a debt repayment?' : 'Paying back a debt?'}
+                                                </FormLabel>
+                                                <Select onValueChange={field.onChange} value={field.value || ""}>
+                                                    <FormControl>
+                                                        <SelectTrigger className="bg-white">
+                                                            <SelectValue placeholder="Select existing debt (Optional)" />
+                                                        </SelectTrigger>
+                                                    </FormControl>
+                                                    <SelectContent>
+                                                        <SelectItem value="none">No related debt</SelectItem>
+                                                        {availableDebts
+                                                            .filter(d => type === 'income' ? d.type === 'owed_to_me' : (d.type === 'owed_by_me' || d.type === 'loan'))
+                                                            .map(d => (
+                                                                <SelectItem key={d.id} value={d.id}>
+                                                                    {d.name} (Balance: ₹{d.current_balance})
+                                                                </SelectItem>
+                                                            ))
+                                                        }
+                                                    </SelectContent>
+                                                </Select>
+                                                <div className="text-[9px] text-slate-400 font-medium italic">
+                                                    Linking will deduct this amount from the person's balance.
+                                                </div>
                                             </FormItem>
                                         )}
                                     />
