@@ -3,7 +3,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Transaction } from "@/lib/types";
 import { format } from "date-fns";
-import { ArrowUpCircle, ArrowDownCircle, ArrowRightCircle, ChevronRight } from "lucide-react";
+import { ArrowUpCircle, ArrowDownCircle, ArrowRightCircle, ChevronRight, Utensils, Car, ShoppingBag, Receipt, Home, Gamepad2, HeartPulse, Wallet, Layers, Smile } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export function RecentTransactions({
@@ -13,6 +13,23 @@ export function RecentTransactions({
     transactions: Transaction[];
     onEditTransaction?: (tx: Transaction) => void;
 }) {
+    const getCategoryIcon = (category: string, type: string) => {
+        const cat = category.toLowerCase();
+        if (cat.includes('food') || cat.includes('restaurant')) return <Utensils className="h-5 w-5" />;
+        if (cat.includes('transp') || cat.includes('cab') || cat.includes('fuel')) return <Car className="h-5 w-5" />;
+        if (cat.includes('shop') || cat.includes('cloth')) return <ShoppingBag className="h-5 w-5" />;
+        if (cat.includes('bill') || cat.includes('recharge')) return <Receipt className="h-5 w-5" />;
+        if (cat.includes('rent') || cat.includes('home')) return <Home className="h-5 w-5" />;
+        if (cat.includes('ent') || cat.includes('movie')) return <Gamepad2 className="h-5 w-5" />;
+        if (cat.includes('health') || cat.includes('med')) return <HeartPulse className="h-5 w-5" />;
+        if (cat.includes('salary') || cat.includes('income')) return <Wallet className="h-5 w-5" />;
+        if (cat.includes('bonus')) return <Smile className="h-5 w-5" />;
+
+        if (type === 'income') return <ArrowUpCircle className="h-5 w-5" />;
+        if (type === 'expense') return <ArrowDownCircle className="h-5 w-5" />;
+        return <ArrowRightCircle className="h-5 w-5" />;
+    };
+
     return (
         <Card className="border-none shadow-sm bg-muted/30">
             <CardHeader className="flex flex-row items-center justify-between">
@@ -29,13 +46,11 @@ export function RecentTransactions({
                         onClick={() => onEditTransaction?.(tx)}
                     >
                         <div className="flex items-center gap-3">
-                            <div className={`p-1.5 rounded-full ${tx.type === 'income' ? 'bg-emerald-50 text-emerald-600' :
-                                    tx.type === 'expense' ? 'bg-rose-50 text-rose-600' :
-                                        'bg-blue-50 text-blue-600'
+                            <div className={`p-1.5 rounded-xl ${tx.type === 'income' ? 'bg-emerald-50 text-emerald-600' :
+                                tx.type === 'expense' ? 'bg-rose-50 text-rose-600' :
+                                    'bg-blue-50 text-blue-600'
                                 }`}>
-                                {tx.type === 'income' ? <ArrowUpCircle className="h-5 w-5" /> :
-                                    tx.type === 'expense' ? <ArrowDownCircle className="h-5 w-5" /> :
-                                        <ArrowRightCircle className="h-5 w-5" />}
+                                {getCategoryIcon(tx.category, tx.type)}
                             </div>
                             <div className="min-w-0">
                                 <p className="font-semibold text-sm truncate group-hover:text-primary transition-colors">{tx.description || tx.category}</p>
@@ -46,8 +61,8 @@ export function RecentTransactions({
                         </div>
                         <div className="text-right">
                             <p className={`font-bold text-sm ${tx.type === 'income' ? 'text-emerald-600' :
-                                    tx.type === 'expense' ? 'text-rose-600' :
-                                        'text-blue-600'
+                                tx.type === 'expense' ? 'text-rose-600' :
+                                    'text-blue-600'
                                 }`}>
                                 {tx.type === 'expense' ? '-' : tx.type === 'income' ? '+' : ''}
                                 ₹{tx.amount.toLocaleString()}

@@ -1,5 +1,5 @@
 import { createClient } from './client';
-import { MoneySource, Transaction, RecurringPayment, Debt, Budget } from '@/lib/types';
+import { MoneySource, Transaction, RecurringPayment, Debt, Budget, SavingsGoal } from '@/lib/types';
 
 // Money Sources
 export async function getMoneySources(userId: string): Promise<MoneySource[]> {
@@ -227,6 +227,50 @@ export async function getDebts(userId: string): Promise<Debt[]> {
     return data as Debt[];
 }
 
+export async function addDebt(
+    userId: string,
+    debt: Omit<Debt, 'id' | 'user_id' | 'created_at' | 'updated_at'>
+) {
+    const supabase = createClient();
+    const { data, error } = await supabase
+        .from('debts')
+        .insert([{ ...debt, user_id: userId }])
+        .select()
+        .single();
+
+    if (error) throw error;
+    return data as Debt;
+}
+
+export async function updateDebt(
+    userId: string,
+    debtId: string,
+    updates: Partial<Omit<Debt, 'id' | 'user_id' | 'created_at' | 'updated_at'>>
+) {
+    const supabase = createClient();
+    const { data, error } = await supabase
+        .from('debts')
+        .update(updates)
+        .eq('id', debtId)
+        .eq('user_id', userId)
+        .select()
+        .single();
+
+    if (error) throw error;
+    return data as Debt;
+}
+
+export async function deleteDebt(userId: string, debtId: string) {
+    const supabase = createClient();
+    const { error } = await supabase
+        .from('debts')
+        .delete()
+        .eq('id', debtId)
+        .eq('user_id', userId);
+
+    if (error) throw error;
+}
+
 // Budgets
 export async function getBudgets(userId: string, monthYear: string): Promise<Budget[]> {
     const supabase = createClient();
@@ -238,4 +282,105 @@ export async function getBudgets(userId: string, monthYear: string): Promise<Bud
 
     if (error) return [];
     return data as Budget[];
+}
+
+export async function addBudget(
+    userId: string,
+    budget: Omit<Budget, 'id' | 'user_id' | 'created_at' | 'updated_at'>
+) {
+    const supabase = createClient();
+    const { data, error } = await supabase
+        .from('budgets')
+        .insert([{ ...budget, user_id: userId }])
+        .select()
+        .single();
+
+    if (error) throw error;
+    return data as Budget;
+}
+
+export async function updateBudget(
+    userId: string,
+    budgetId: string,
+    updates: Partial<Omit<Budget, 'id' | 'user_id' | 'created_at' | 'updated_at'>>
+) {
+    const supabase = createClient();
+    const { data, error } = await supabase
+        .from('budgets')
+        .update(updates)
+        .eq('id', budgetId)
+        .eq('user_id', userId)
+        .select()
+        .single();
+
+    if (error) throw error;
+    return data as Budget;
+}
+
+export async function deleteBudget(userId: string, budgetId: string) {
+    const supabase = createClient();
+    const { error } = await supabase
+        .from('budgets')
+        .delete()
+        .eq('id', budgetId)
+        .eq('user_id', userId);
+
+    if (error) throw error;
+}
+
+// Savings Goals
+export async function getSavingsGoals(userId: string): Promise<SavingsGoal[]> {
+    const supabase = createClient();
+    const { data, error } = await supabase
+        .from('savings_goals')
+        .select('*')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false });
+
+    if (error) return [];
+    return data as SavingsGoal[];
+}
+
+export async function addSavingsGoal(
+    userId: string,
+    goal: Omit<SavingsGoal, 'id' | 'user_id' | 'created_at' | 'updated_at'>
+) {
+    const supabase = createClient();
+    const { data, error } = await supabase
+        .from('savings_goals')
+        .insert([{ ...goal, user_id: userId }])
+        .select()
+        .single();
+
+    if (error) throw error;
+    return data as SavingsGoal;
+}
+
+export async function updateSavingsGoal(
+    userId: string,
+    goalId: string,
+    updates: Partial<Omit<SavingsGoal, 'id' | 'user_id' | 'created_at' | 'updated_at'>>
+) {
+    const supabase = createClient();
+    const { data, error } = await supabase
+        .from('savings_goals')
+        .update(updates)
+        .eq('id', goalId)
+        .eq('user_id', userId)
+        .select()
+        .single();
+
+    if (error) throw error;
+    return data as SavingsGoal;
+}
+
+export async function deleteSavingsGoal(userId: string, goalId: string) {
+    const supabase = createClient();
+    const { error } = await supabase
+        .from('savings_goals')
+        .delete()
+        .eq('id', goalId)
+        .eq('user_id', userId);
+
+    if (error) throw error;
 }

@@ -35,6 +35,9 @@ import { Trash2, QrCode, Smartphone } from "lucide-react";
 import { QRScannerModal } from "./QRScannerModal";
 import { UPIPaymentModal } from "./UPIPaymentModal";
 import { UPIParsedData } from "@/lib/utils/upi";
+import { Switch } from "@/components/ui/switch";
+import { addDebt } from "@/lib/supabase/money";
+import { DebtType } from "@/lib/types";
 
 const transactionSchema = z.object({
     type: z.enum(["income", "expense", "transfer"]),
@@ -47,6 +50,8 @@ const transactionSchema = z.object({
     tags: z.string().optional(),
     upi_vpa: z.string().optional(),
     upi_name: z.string().optional(),
+    is_debt: z.boolean().default(false),
+    debt_person_name: z.string().optional(),
 })
 
 type TransactionFormValues = z.infer<typeof transactionSchema>;
@@ -86,6 +91,8 @@ export function TransactionModal({
             source_id: initialData.source_id || undefined,
             destination_id: initialData.destination_id || undefined,
             tags: initialData.tags?.join(', ') || "",
+            is_debt: (initialData.metadata as any)?.is_debt || false,
+            debt_person_name: (initialData.metadata as any)?.debt_person_name || "",
         } : {
             type: "expense",
             category: "Food",
@@ -94,10 +101,13 @@ export function TransactionModal({
             description: "",
             upi_vpa: "",
             upi_name: "",
+            is_debt: false,
+            debt_person_name: "",
         }
     });
 
     const type = form.watch("type");
+    const isDebt = form.watch("is_debt");
     const amount = form.watch("amount");
     const upiVpa = form.watch("upi_vpa");
     const upiName = form.watch("upi_name");
@@ -143,16 +153,39 @@ export function TransactionModal({
                 tags: data.tags ? data.tags.split(',').map(t => t.trim()) : [],
                 metadata: {
                     upi_vpa: data.upi_vpa,
-                    upi_name: data.upi_name
+                    upi_name: data.upi_name,
+                    is_debt: data.is_debt,
+                    debt_person_name: data.debt_person_name
                 }
             };
 
+            let transactionId: string | undefined;
+
             if (initialData) {
-                await updateTransaction(userId, initialData.id, txData);
+                const updatedTx = await updateTransaction(userId, initialData.id, txData);
+                transactionId = updatedTx.id;
                 toast({ title: "Transaction updated" });
             } else {
-                await addTransaction(userId, txData);
+                const newTx = await addTransaction(userId, txData);
+                transactionId = newTx.id;
                 toast({ title: "Transaction added" });
+            }
+
+            // Handle Debt Creation
+            if (data.is_debt && data.debt_person_name && transactionId) {
+                const debtType: DebtType = data.type === 'expense' ? 'owed_to_me' : 'owed_by_me';
+                await addDebt(userId, {
+                    name: data.debt_person_name,
+                    type: debtType,
+                    description: `Created from transaction: ${data.description || data.category}`,
+                    principal_amount: data.amount,
+                    current_balance: data.amount,
+                    interest_rate: 0,
+                    interest_type: 'none',
+                    start_date: data.transaction_date,
+                    status: 'active',
+                    related_source_id: data.source_id
+                });
             }
 
             form.reset();
@@ -365,6 +398,49 @@ export function TransactionModal({
                                 </FormItem>
                             )}
                         />
+
+                        {(type === 'expense' || type === 'income') && (
+                            <div className="p-4 bg-indigo-50/50 rounded-2xl border border-indigo-100 space-y-3">
+                                <FormField
+                                    control={form.control}
+                                    name="is_debt"
+                                    render={({ field }) => (
+                                        <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm bg-white">
+                                            <div className="space-y-0.5">
+                                                <FormLabel className="text-sm font-bold text-slate-700">
+                                                    {type === 'expense' ? 'Lent to someone?' : 'Borrowed from someone?'}
+                                                </FormLabel>
+                                                <div className="text-[10px] text-slate-500 font-medium">
+                                                    Track this as a debt/credit record
+                                                </div>
+                                            </div>
+                                            <FormControl>
+                                                <Switch
+                                                    checked={field.value}
+                                                    onCheckedChange={field.onChange}
+                                                />
+                                            </FormControl>
+                                        </FormItem>
+                                    )}
+                                />
+
+                                {isDebt && (
+                                    <FormField
+                                        control={form.control}
+                                        name="debt_person_name"
+                                        render={({ field }) => (
+                                            <FormItem>
+                                                <FormLabel className="text-[10px] text-indigo-600 font-bold uppercase">Person Name</FormLabel>
+                                                <FormControl>
+                                                    <Input placeholder="Who is this with?" className="bg-white" {...field} />
+                                                </FormControl>
+                                                <FormMessage />
+                                            </FormItem>
+                                        )}
+                                    />
+                                )}
+                            </div>
+                        )}
 
                         {type === 'expense' && (
                             <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100 space-y-3">
