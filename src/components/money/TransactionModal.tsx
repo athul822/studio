@@ -28,10 +28,13 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import { Transaction } from "@/lib/types";
+import { Transaction, MoneySource } from "@/lib/types"; // Fix: added MoneySource import
 import { addTransaction, updateTransaction, deleteTransaction } from "@/lib/supabase/money";
 import { useToast } from "@/hooks/use-toast";
-import { Trash2 } from "lucide-react";
+import { Trash2, QrCode, Smartphone } from "lucide-react";
+import { QRScannerModal } from "./QRScannerModal";
+import { UPIPaymentModal } from "./UPIPaymentModal";
+import { UPIParsedData } from "@/lib/utils/upi";
 
 const transactionSchema = z.object({
     type: z.enum(["income", "expense", "transfer"]),
@@ -42,6 +45,8 @@ const transactionSchema = z.object({
     destination_id: z.string().optional(),
     transaction_date: z.string().min(1, "Date is required"),
     tags: z.string().optional(),
+    upi_vpa: z.string().optional(),
+    upi_name: z.string().optional(),
 })
 
 type TransactionFormValues = z.infer<typeof transactionSchema>;
@@ -67,6 +72,8 @@ export function TransactionModal({
     const { toast } = useToast();
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
+    const [isQRScannerOpen, setIsQRScannerOpen] = useState(false);
+    const [isUPIPayModalOpen, setIsUPIPayModalOpen] = useState(false);
 
     const form = useForm<TransactionFormValues>({
         resolver: zodResolver(transactionSchema),
@@ -85,10 +92,56 @@ export function TransactionModal({
             amount: 0,
             transaction_date: new Date().toISOString().split('T')[0],
             description: "",
+            upi_vpa: "",
+            upi_name: "",
         }
     });
 
     const type = form.watch("type");
+    const amount = form.watch("amount");
+    const upiVpa = form.watch("upi_vpa");
+    const upiName = form.watch("upi_name");
+
+    const handleQRScan = (data: UPIParsedData) => {
+        if (data.vpa) form.setValue("upi_vpa", data.vpa);
+        if (data.name) form.setValue("upi_name", data.name);
+        if (data.amount) form.setValue("amount", parseFloat(data.amount));
+        if (data.transactionNote) form.setValue("description", data.transactionNote);
+    };
+
+    const handleUPIPayClick = () => {
+        if (!upiVpa) {
+            toast({
+                title: "UPI ID Missing",
+                description: "Please enter a UPI ID or scan a QR code first.",
+                variant: "destructive"
+            });
+            return;
+        }
+        if (!amount || amount <= 0) {
+            toast({
+                title: "Amount Missing",
+                description: "Please enter an amount to pay.",
+                variant: "destructive"
+            });
+            return;
+        }
+        setIsUPIPayModalOpen(true);
+    };
+
+    const handleUPIStatus = async (status: 'success' | 'failed') => {
+        setIsUPIPayModalOpen(false);
+        if (status === 'success') {
+            // Automatically submit if payment succeeded
+            await form.handleSubmit(onSubmit)();
+        } else {
+            toast({
+                title: "Payment Failed",
+                description: "The UPI payment was marked as failed.",
+                variant: "destructive"
+            });
+        }
+    };
 
     async function onSubmit(data: TransactionFormValues) {
         setIsSubmitting(true);
@@ -102,7 +155,10 @@ export function TransactionModal({
                 destination_id: data.destination_id,
                 transaction_date: data.transaction_date,
                 tags: data.tags ? data.tags.split(',').map(t => t.trim()) : [],
-                metadata: {}
+                metadata: {
+                    upi_vpa: data.upi_vpa,
+                    upi_name: data.upi_name
+                }
             };
 
             if (initialData) {
@@ -200,7 +256,19 @@ export function TransactionModal({
                                 name="amount"
                                 render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel>Amount (₹)</FormLabel>
+                                        <div className="flex items-center justify-between">
+                                            <FormLabel>Amount (₹)</FormLabel>
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="sm"
+                                                className="h-6 px-2 text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50 gap-1 text-[10px] font-bold uppercase tracking-wider"
+                                                onClick={() => setIsQRScannerOpen(true)}
+                                            >
+                                                <QrCode className="h-3 w-3" />
+                                                Scan QR
+                                            </Button>
+                                        </div>
                                         <FormControl>
                                             <Input type="number" step="0.01" {...field} />
                                         </FormControl>
@@ -312,16 +380,75 @@ export function TransactionModal({
                             )}
                         />
 
-                        <DialogFooter>
-                            <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>
+                        {type === 'expense' && (
+                            <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100 space-y-3">
+                                <div className="flex items-center justify-between">
+                                    <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider">UPI Details (Optional)</h4>
+                                </div>
+                                <div className="grid grid-cols-2 gap-3">
+                                    <FormField
+                                        control={form.control}
+                                        name="upi_vpa"
+                                        render={({ field }) => (
+                                            <FormItem>
+                                                <FormLabel className="text-[10px] text-slate-400 font-bold uppercase">UPI ID (VPA)</FormLabel>
+                                                <FormControl>
+                                                    <Input placeholder="user@upi" className="h-8 text-xs" {...field} />
+                                                </FormControl>
+                                            </FormItem>
+                                        )}
+                                    />
+                                    <FormField
+                                        control={form.control}
+                                        name="upi_name"
+                                        render={({ field }) => (
+                                            <FormItem>
+                                                <FormLabel className="text-[10px] text-slate-400 font-bold uppercase">Payee Name</FormLabel>
+                                                <FormControl>
+                                                    <Input placeholder="John Doe" className="h-8 text-xs" {...field} />
+                                                </FormControl>
+                                            </FormItem>
+                                        )}
+                                    />
+                                </div>
+                                {upiVpa && (
+                                    <Button
+                                        type="button"
+                                        className="w-full h-10 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold gap-2 shadow-lg shadow-indigo-100"
+                                        onClick={handleUPIPayClick}
+                                    >
+                                        <Smartphone className="h-4 w-4" />
+                                        Pay ₹{amount || 0} with UPI
+                                    </Button>
+                                )}
+                            </div>
+                        )}
+
+                        <DialogFooter className="gap-2 sm:gap-0">
+                            <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting} className="rounded-xl">
                                 Cancel
                             </Button>
-                            <Button type="submit" disabled={isSubmitting}>
+                            <Button type="submit" disabled={isSubmitting} className="rounded-xl bg-slate-900">
                                 {isSubmitting ? "Saving..." : "Save Transaction"}
                             </Button>
                         </DialogFooter>
                     </form>
                 </Form>
+                <QRScannerModal
+                    isOpen={isQRScannerOpen}
+                    onClose={() => setIsQRScannerOpen(false)}
+                    onScanSuccess={handleQRScan}
+                />
+                <UPIPaymentModal
+                    isOpen={isUPIPayModalOpen}
+                    onClose={() => setIsUPIPayModalOpen(false)}
+                    upiData={{
+                        vpa: upiVpa || '',
+                        name: upiName,
+                        amount: amount?.toString(),
+                    }}
+                    onStatusChange={handleUPIStatus}
+                />
             </DialogContent>
         </Dialog>
     );
