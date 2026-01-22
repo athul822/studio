@@ -95,3 +95,90 @@ export type User = {
   name: string | null;
   avatarUrl?: string | null;
 };
+
+// Money Tracker Types
+export type MoneySource = {
+  id: string;
+  user_id: string;
+  name: string;
+  source_type: 'bank_account' | 'wallet' | 'investment' | 'fd' | 'credit_card' | 'custom';
+  current_balance: number;
+  currency: string;
+  icon?: string;
+  color?: string;
+  display_order: number;
+  metadata: Record<string, any>;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type TransactionType = 'income' | 'expense' | 'transfer';
+
+export type Transaction = {
+  id: string;
+  user_id: string;
+  type: TransactionType;
+  category: string;
+  description?: string;
+  amount: number;
+  source_id?: string;
+  destination_id?: string;
+  transaction_date: string;
+  tags?: string[];
+  recurring_payment_id?: string;
+  metadata: Record<string, any>;
+  created_at: string;
+  updated_at: string;
+};
+
+export type RecurringPaymentFrequency = 'daily' | 'weekly' | 'monthly' | 'quarterly' | 'yearly';
+
+export type RecurringPayment = {
+  id: string;
+  user_id: string;
+  name: string;
+  description?: string;
+  amount: number;
+  category?: string;
+  source_id?: string;
+  frequency: RecurringPaymentFrequency;
+  start_date: string;
+  end_date?: string;
+  next_due_date: string;
+  auto_execute: boolean;
+  status: 'active' | 'paused' | 'completed' | 'cancelled';
+  created_at: string;
+  updated_at: string;
+};
+
+export type DebtType = 'owed_to_me' | 'owed_by_me' | 'loan';
+
+export type Debt = {
+  id: string;
+  user_id: string;
+  name: string;
+  type: DebtType;
+  description?: string;
+  principal_amount: number;
+  current_balance: number;
+  interest_rate: number;
+  interest_type: 'simple' | 'compound' | 'none';
+  start_date: string;
+  due_date?: string;
+  status: 'active' | 'settled' | 'overdue';
+  related_source_id?: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type Budget = {
+  id: string;
+  user_id: string;
+  category: string;
+  amount: number;
+  month_year: string;
+  alert_threshold: number;
+  created_at: string;
+  updated_at: string;
+};

@@ -8,14 +8,15 @@ import {
   Target,
   BarChart2,
   Settings,
+  Landmark,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const navItems = [
   { href: "/", label: "Dashboard", icon: Home },
+  { href: "/money", label: "Money", icon: Landmark },
   { href: "/check-in", label: "Check-in", icon: CheckSquare },
   { href: "/goals", label: "Goals", icon: Target },
-  { href: "/analytics", label: "Analytics", icon: BarChart2 },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
