@@ -1,0 +1,455 @@
+'use client';
+
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import * as z from "zod";
+import {
+    Dialog,
+    DialogContent,
+    DialogHeader,
+    DialogTitle,
+    DialogFooter
+} from "@/components/ui/dialog";
+import {
+    Form,
+    FormControl,
+    FormField,
+    FormItem,
+    FormLabel,
+    FormMessage,
+} from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select";
+import { Button } from "@/components/ui/button";
+import { Transaction, MoneySource } from "@/lib/types"; // Fix: added MoneySource import
+import { addTransaction, updateTransaction, deleteTransaction } from "@/lib/supabase/money";
+import { useToast } from "@/hooks/use-toast";
+import { Trash2, QrCode, Smartphone } from "lucide-react";
+import { QRScannerModal } from "./QRScannerModal";
+import { UPIPaymentModal } from "./UPIPaymentModal";
+import { UPIParsedData } from "@/lib/utils/upi";
+
+const transactionSchema = z.object({
+    type: z.enum(["income", "expense", "transfer"]),
+    amount: z.coerce.number().positive("Amount must be greater than 0"),
+    category: z.string().min(1, "Category is required"),
+    description: z.string().optional(),
+    source_id: z.string().optional(),
+    destination_id: z.string().optional(),
+    transaction_date: z.string().min(1, "Date is required"),
+    tags: z.string().optional(),
+    upi_vpa: z.string().optional(),
+    upi_name: z.string().optional(),
+})
+
+type TransactionFormValues = z.infer<typeof transactionSchema>;
+
+const EXPENSE_CATEGORIES = ["Food", "Transport", "Shopping", "Bills", "Rent", "Entertainment", "Health", "Other"];
+const INCOME_CATEGORIES = ["Salary", "Bonus", "Freelance", "Gift", "Investment", "Other"];
+
+export function TransactionModal({
+    isOpen,
+    onClose,
+    sources,
+    userId,
+    onSuccess,
+    initialData
+}: {
+    isOpen: boolean;
+    onClose: () => void;
+    sources: MoneySource[];
+    userId: string;
+    onSuccess: () => void;
+    initialData?: Transaction;
+}) {
+    const { toast } = useToast();
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [isDeleting, setIsDeleting] = useState(false);
+    const [isQRScannerOpen, setIsQRScannerOpen] = useState(false);
+    const [isUPIPayModalOpen, setIsUPIPayModalOpen] = useState(false);
+
+    const form = useForm<TransactionFormValues>({
+        resolver: zodResolver(transactionSchema),
+        values: initialData ? {
+            type: initialData.type,
+            category: initialData.category,
+            amount: initialData.amount,
+            transaction_date: initialData.transaction_date,
+            description: initialData.description || "",
+            source_id: initialData.source_id || undefined,
+            destination_id: initialData.destination_id || undefined,
+            tags: initialData.tags?.join(', ') || "",
+        } : {
+            type: "expense",
+            category: "Food",
+            amount: 0,
+            transaction_date: new Date().toISOString().split('T')[0],
+            description: "",
+            upi_vpa: "",
+            upi_name: "",
+        }
+    });
+
+    const type = form.watch("type");
+    const amount = form.watch("amount");
+    const upiVpa = form.watch("upi_vpa");
+    const upiName = form.watch("upi_name");
+
+    const handleQRScan = (data: UPIParsedData) => {
+        if (data.vpa) form.setValue("upi_vpa", data.vpa);
+        if (data.name) form.setValue("upi_name", data.name);
+        if (data.amount) form.setValue("amount", parseFloat(data.amount));
+        if (data.transactionNote) form.setValue("description", data.transactionNote);
+    };
+
+    const handleUPIPayClick = () => {
+        if (!upiVpa) {
+            toast({
+                title: "UPI ID Missing",
+                description: "Please enter a UPI ID or scan a QR code first.",
+                variant: "destructive"
+            });
+            return;
+        }
+        if (!amount || amount <= 0) {
+            toast({
+                title: "Amount Missing",
+                description: "Please enter an amount to pay.",
+                variant: "destructive"
+            });
+            return;
+        }
+        setIsUPIPayModalOpen(true);
+    };
+
+    const handleUPIStatus = async (status: 'success' | 'failed') => {
+        setIsUPIPayModalOpen(false);
+        if (status === 'success') {
+            // Automatically submit if payment succeeded
+            await form.handleSubmit(onSubmit)();
+        } else {
+            toast({
+                title: "Payment Failed",
+                description: "The UPI payment was marked as failed.",
+                variant: "destructive"
+            });
+        }
+    };
+
+    async function onSubmit(data: TransactionFormValues) {
+        setIsSubmitting(true);
+        try {
+            const txData = {
+                type: data.type,
+                amount: data.amount,
+                category: data.category,
+                description: data.description,
+                source_id: data.source_id,
+                destination_id: data.destination_id,
+                transaction_date: data.transaction_date,
+                tags: data.tags ? data.tags.split(',').map(t => t.trim()) : [],
+                metadata: {
+                    upi_vpa: data.upi_vpa,
+                    upi_name: data.upi_name
+                }
+            };
+
+            if (initialData) {
+                await updateTransaction(userId, initialData.id, txData);
+                toast({ title: "Transaction updated" });
+            } else {
+                await addTransaction(userId, txData);
+                toast({ title: "Transaction added" });
+            }
+
+            form.reset();
+            onSuccess();
+            onClose();
+        } catch (error: any) {
+            toast({
+                title: "Error saving transaction",
+                description: error.message,
+                variant: "destructive"
+            });
+        } finally {
+            setIsSubmitting(false);
+        }
+    }
+
+    async function handleDelete() {
+        if (!initialData || !confirm("Are you sure you want to delete this transaction? This will also revert the balance changes.")) return;
+        setIsDeleting(true);
+        try {
+            await deleteTransaction(userId, initialData.id);
+            toast({ title: "Transaction deleted" });
+            onSuccess();
+            onClose();
+        } catch (error: any) {
+            toast({
+                title: "Error deleting transaction",
+                description: error.message,
+                variant: "destructive"
+            });
+        } finally {
+            setIsDeleting(false);
+        }
+    }
+
+    return (
+        <Dialog open={isOpen} onOpenChange={onClose}>
+            <DialogContent className="sm:max-w-[425px]">
+                <DialogHeader className="flex flex-row items-center justify-between">
+                    <DialogTitle>{initialData ? 'Edit Transaction' : 'Add Transaction'}</DialogTitle>
+                    {initialData && (
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="text-rose-500 hover:text-rose-700 hover:bg-rose-50"
+                            onClick={handleDelete}
+                            disabled={isDeleting}
+                        >
+                            <Trash2 className="h-4 w-4" />
+                        </Button>
+                    )}
+                </DialogHeader>
+                <Form {...form}>
+                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                        <FormField
+                            control={form.control}
+                            name="type"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Type</FormLabel>
+                                    <Select
+                                        onValueChange={(val) => {
+                                            field.onChange(val);
+                                            form.setValue("category", val === 'income' ? 'Salary' : val === 'transfer' ? 'Transfer' : 'Food');
+                                        }}
+                                        defaultValue={field.value}
+                                    >
+                                        <FormControl>
+                                            <SelectTrigger>
+                                                <SelectValue placeholder="Transaction Type" />
+                                            </SelectTrigger>
+                                        </FormControl>
+                                        <SelectContent>
+                                            <SelectItem value="expense">Expense</SelectItem>
+                                            <SelectItem value="income">Income</SelectItem>
+                                            <SelectItem value="transfer">Transfer</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </FormItem>
+                            )}
+                        />
+
+                        <div className="grid grid-cols-2 gap-4">
+                            <FormField
+                                control={form.control}
+                                name="amount"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <div className="flex items-center justify-between">
+                                            <FormLabel>Amount (₹)</FormLabel>
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="sm"
+                                                className="h-6 px-2 text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50 gap-1 text-[10px] font-bold uppercase tracking-wider"
+                                                onClick={() => setIsQRScannerOpen(true)}
+                                            >
+                                                <QrCode className="h-3 w-3" />
+                                                Scan QR
+                                            </Button>
+                                        </div>
+                                        <FormControl>
+                                            <Input type="number" step="0.01" {...field} />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="transaction_date"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Date</FormLabel>
+                                        <FormControl>
+                                            <Input type="date" {...field} />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                        </div>
+
+                        {type !== 'transfer' && (
+                            <FormField
+                                control={form.control}
+                                name="category"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Category</FormLabel>
+                                        <Select onValueChange={field.onChange} defaultValue={field.value} value={field.value}>
+                                            <FormControl>
+                                                <SelectTrigger>
+                                                    <SelectValue placeholder="Select Category" />
+                                                </SelectTrigger>
+                                            </FormControl>
+                                            <SelectContent>
+                                                {(type === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES).map(cat => (
+                                                    <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                    </FormItem>
+                                )}
+                            />
+                        )}
+
+                        <div className="grid grid-cols-1 gap-4">
+                            <FormField
+                                control={form.control}
+                                name="source_id"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>
+                                            {type === 'transfer' ? 'From Source' : type === 'income' ? 'Deposit To' : 'Pay From'}
+                                        </FormLabel>
+                                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                            <FormControl>
+                                                <SelectTrigger>
+                                                    <SelectValue placeholder="Select Money Source" />
+                                                </SelectTrigger>
+                                            </FormControl>
+                                            <SelectContent>
+                                                {sources.map(s => (
+                                                    <SelectItem key={s.id} value={s.id}>{s.name} (₹{s.current_balance})</SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+
+                            {type === 'transfer' && (
+                                <FormField
+                                    control={form.control}
+                                    name="destination_id"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>To Destination</FormLabel>
+                                            <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                                <FormControl>
+                                                    <SelectTrigger>
+                                                        <SelectValue placeholder="Select Destination Source" />
+                                                    </SelectTrigger>
+                                                </FormControl>
+                                                <SelectContent>
+                                                    {sources.map(s => (
+                                                        <SelectItem key={s.id} value={s.id}>{s.name} (₹{s.current_balance})</SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                            )}
+                        </div>
+
+                        <FormField
+                            control={form.control}
+                            name="description"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Description</FormLabel>
+                                    <FormControl>
+                                        <Input placeholder="What was this for?" {...field} />
+                                    </FormControl>
+                                </FormItem>
+                            )}
+                        />
+
+                        {type === 'expense' && (
+                            <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100 space-y-3">
+                                <div className="flex items-center justify-between">
+                                    <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider">UPI Details (Optional)</h4>
+                                </div>
+                                <div className="grid grid-cols-2 gap-3">
+                                    <FormField
+                                        control={form.control}
+                                        name="upi_vpa"
+                                        render={({ field }) => (
+                                            <FormItem>
+                                                <FormLabel className="text-[10px] text-slate-400 font-bold uppercase">UPI ID (VPA)</FormLabel>
+                                                <FormControl>
+                                                    <Input placeholder="user@upi" className="h-8 text-xs" {...field} />
+                                                </FormControl>
+                                            </FormItem>
+                                        )}
+                                    />
+                                    <FormField
+                                        control={form.control}
+                                        name="upi_name"
+                                        render={({ field }) => (
+                                            <FormItem>
+                                                <FormLabel className="text-[10px] text-slate-400 font-bold uppercase">Payee Name</FormLabel>
+                                                <FormControl>
+                                                    <Input placeholder="John Doe" className="h-8 text-xs" {...field} />
+                                                </FormControl>
+                                            </FormItem>
+                                        )}
+                                    />
+                                </div>
+                                {upiVpa && (
+                                    <Button
+                                        type="button"
+                                        className="w-full h-10 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold gap-2 shadow-lg shadow-indigo-100"
+                                        onClick={handleUPIPayClick}
+                                    >
+                                        <Smartphone className="h-4 w-4" />
+                                        Pay ₹{amount || 0} with UPI
+                                    </Button>
+                                )}
+                            </div>
+                        )}
+
+                        <DialogFooter className="gap-2 sm:gap-0">
+                            <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting} className="rounded-xl">
+                                Cancel
+                            </Button>
+                            <Button type="submit" disabled={isSubmitting} className="rounded-xl bg-slate-900">
+                                {isSubmitting ? "Saving..." : "Save Transaction"}
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </Form>
+                <QRScannerModal
+                    isOpen={isQRScannerOpen}
+                    onClose={() => setIsQRScannerOpen(false)}
+                    onScanSuccess={handleQRScan}
+                />
+                <UPIPaymentModal
+                    isOpen={isUPIPayModalOpen}
+                    onClose={() => setIsUPIPayModalOpen(false)}
+                    upiData={{
+                        vpa: upiVpa || '',
+                        name: upiName,
+                        amount: amount?.toString(),
+                    }}
+                    onStatusChange={handleUPIStatus}
+                />
+            </DialogContent>
+        </Dialog>
+    );
+}

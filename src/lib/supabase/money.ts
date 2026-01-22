@@ -1,0 +1,241 @@
+import { createClient } from './client';
+import { MoneySource, Transaction, RecurringPayment, Debt, Budget } from '@/lib/types';
+
+// Money Sources
+export async function getMoneySources(userId: string): Promise<MoneySource[]> {
+    const supabase = createClient();
+    const { data, error } = await supabase
+        .from('money_sources')
+        .select('*')
+        .eq('user_id', userId)
+        .order('display_order', { ascending: true });
+
+    if (error) {
+        console.error('Error fetching money sources:', error);
+        return [];
+    }
+    return data as MoneySource[];
+}
+
+export async function addMoneySource(
+    userId: string,
+    source: Omit<MoneySource, 'id' | 'user_id' | 'created_at' | 'updated_at'>
+) {
+    const supabase = createClient();
+    const { data, error } = await supabase
+        .from('money_sources')
+        .insert([{ ...source, user_id: userId }])
+        .select()
+        .single();
+
+    if (error) throw error;
+    return data as MoneySource;
+}
+
+export async function updateMoneySource(
+    userId: string,
+    sourceId: string,
+    updates: Partial<Omit<MoneySource, 'id' | 'user_id' | 'created_at' | 'updated_at'>>
+) {
+    const supabase = createClient();
+    const { data, error } = await supabase
+        .from('money_sources')
+        .update(updates)
+        .eq('id', sourceId)
+        .eq('user_id', userId)
+        .select()
+        .single();
+
+    if (error) throw error;
+    return data as MoneySource;
+}
+
+export async function deleteMoneySource(userId: string, sourceId: string) {
+    const supabase = createClient();
+    const { error } = await supabase
+        .from('money_sources')
+        .delete()
+        .eq('id', sourceId)
+        .eq('user_id', userId);
+
+    if (error) throw error;
+}
+
+// Transactions
+export async function getTransactions(userId: string, limit = 50): Promise<Transaction[]> {
+    const supabase = createClient();
+    const { data, error } = await supabase
+        .from('transactions')
+        .select('*')
+        .eq('user_id', userId)
+        .order('transaction_date', { ascending: false })
+        .limit(limit);
+
+    if (error) {
+        console.error('Error fetching transactions:', error);
+        return [];
+    }
+    return data as Transaction[];
+}
+
+export async function addTransaction(
+    userId: string,
+    transaction: Omit<Transaction, 'id' | 'user_id' | 'created_at' | 'updated_at'>
+) {
+    const supabase = createClient();
+
+    const { data, error } = await supabase
+        .from('transactions')
+        .insert([{ ...transaction, user_id: userId }])
+        .select()
+        .single();
+
+    if (error) throw error;
+
+    await applyTransactionEffect(userId, data as Transaction);
+
+    return data as Transaction;
+}
+
+export async function updateTransaction(
+    userId: string,
+    transactionId: string,
+    updates: Partial<Omit<Transaction, 'id' | 'user_id' | 'created_at' | 'updated_at'>>
+) {
+    const supabase = createClient();
+
+    const { data: oldTx, error: fetchError } = await supabase
+        .from('transactions')
+        .select('*')
+        .eq('id', transactionId)
+        .eq('user_id', userId)
+        .single();
+
+    if (fetchError || !oldTx) throw fetchError || new Error('Transaction not found');
+
+    await revertTransactionEffect(userId, oldTx as Transaction);
+
+    const { data: newTx, error: updateError } = await supabase
+        .from('transactions')
+        .update(updates)
+        .eq('id', transactionId)
+        .eq('user_id', userId)
+        .select()
+        .single();
+
+    if (updateError) {
+        await applyTransactionEffect(userId, oldTx as Transaction);
+        throw updateError;
+    }
+
+    await applyTransactionEffect(userId, newTx as Transaction);
+
+    return newTx as Transaction;
+}
+
+export async function deleteTransaction(userId: string, transactionId: string) {
+    const supabase = createClient();
+
+    const { data: tx, error: fetchError } = await supabase
+        .from('transactions')
+        .select('*')
+        .eq('id', transactionId)
+        .eq('user_id', userId)
+        .single();
+
+    if (fetchError || !tx) throw fetchError || new Error('Transaction not found');
+
+    await revertTransactionEffect(userId, tx as Transaction);
+
+    const { error: deleteError } = await supabase
+        .from('transactions')
+        .delete()
+        .eq('id', transactionId)
+        .eq('user_id', userId);
+
+    if (deleteError) {
+        await applyTransactionEffect(userId, tx as Transaction);
+        throw deleteError;
+    }
+}
+
+async function applyTransactionEffect(userId: string, tx: Transaction) {
+    if (tx.type === 'expense' && tx.source_id) {
+        await updateSourceBalance(userId, tx.source_id, -tx.amount);
+    } else if (tx.type === 'income' && tx.source_id) {
+        await updateSourceBalance(userId, tx.source_id, tx.amount);
+    } else if (tx.type === 'transfer' && tx.source_id && tx.destination_id) {
+        await updateSourceBalance(userId, tx.source_id, -tx.amount);
+        await updateSourceBalance(userId, tx.destination_id, tx.amount);
+    }
+}
+
+async function revertTransactionEffect(userId: string, tx: Transaction) {
+    if (tx.type === 'expense' && tx.source_id) {
+        await updateSourceBalance(userId, tx.source_id, tx.amount);
+    } else if (tx.type === 'income' && tx.source_id) {
+        await updateSourceBalance(userId, tx.source_id, -tx.amount);
+    } else if (tx.type === 'transfer' && tx.source_id && tx.destination_id) {
+        await updateSourceBalance(userId, tx.source_id, tx.amount);
+        await updateSourceBalance(userId, tx.destination_id, -tx.amount);
+    }
+}
+
+async function updateSourceBalance(userId: string, sourceId: string, delta: number) {
+    const supabase = createClient();
+
+    const { data: source } = await supabase
+        .from('money_sources')
+        .select('current_balance')
+        .eq('id', sourceId)
+        .eq('user_id', userId)
+        .single();
+
+    if (source) {
+        const newBalance = Number(source.current_balance) + delta;
+        await supabase
+            .from('money_sources')
+            .update({ current_balance: newBalance })
+            .eq('id', sourceId)
+            .eq('user_id', userId);
+    }
+}
+
+// Recurring Payments
+export async function getRecurringPayments(userId: string): Promise<RecurringPayment[]> {
+    const supabase = createClient();
+    const { data, error } = await supabase
+        .from('recurring_payments')
+        .select('*')
+        .eq('user_id', userId)
+        .order('next_due_date', { ascending: true });
+
+    if (error) return [];
+    return data as RecurringPayment[];
+}
+
+// Debts
+export async function getDebts(userId: string): Promise<Debt[]> {
+    const supabase = createClient();
+    const { data, error } = await supabase
+        .from('debts')
+        .select('*')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false });
+
+    if (error) return [];
+    return data as Debt[];
+}
+
+// Budgets
+export async function getBudgets(userId: string, monthYear: string): Promise<Budget[]> {
+    const supabase = createClient();
+    const { data, error } = await supabase
+        .from('budgets')
+        .select('*')
+        .eq('user_id', userId)
+        .eq('month_year', monthYear);
+
+    if (error) return [];
+    return data as Budget[];
+}
