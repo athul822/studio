@@ -23,14 +23,14 @@ import {
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
-import { updateActivity } from '@/lib/services/activity-service';
+import { updateActivity } from '@/lib/supabase/activities';
 import { Input } from '@/components/ui/input';
 import { Slider } from '@/components/ui/slider';
 import { Textarea } from '@/components/ui/textarea';
 import * as LucideIcons from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
-import { getActivities } from '@/lib/services/activity-service';
+import { getActivities } from '@/lib/supabase/activities';
 import { getDailyLog, saveDailyLog, copyDailyLog } from '@/lib/supabase/daily-logs';
 import { getBooks, updateBook } from '@/lib/supabase/books';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';

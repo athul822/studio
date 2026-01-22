@@ -130,3 +130,21 @@ export async function copyDailyLog(userId: string, fromDate: string, toDate: str
 
     await saveDailyLog(userId, toDate, itemsToCopy, log.reflection, log.mood, log.energy);
 }
+
+export async function getRecentLogs(userId: string, limit: number = 5): Promise<DailyLog[]> {
+    const supabase = createClient();
+    const { data, error } = await supabase
+        .from('daily_logs')
+        .select('*')
+        .eq('user_id', userId)
+        .not('reflection', 'is', null)
+        .order('date', { ascending: false })
+        .limit(limit);
+
+    if (error) {
+        console.error('Error fetching recent logs:', error);
+        return [];
+    }
+
+    return data as DailyLog[];
+}

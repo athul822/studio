@@ -1,8 +1,8 @@
-import { createClient } from './server';
+import { createClient } from './client';
 import { Activity } from '@/lib/types';
 
 export async function getActivities(userId: string): Promise<Activity[]> {
-    const supabase = await createClient();
+    const supabase = createClient();
     const { data, error } = await supabase
         .from('activities')
         .select('*')
@@ -21,7 +21,7 @@ export async function addActivity(
     userId: string,
     activity: Omit<Activity, 'id' | 'user_id' | 'created_at' | 'updated_at'>
 ) {
-    const supabase = await createClient();
+    const supabase = createClient();
     const { data, error } = await supabase
         .from('activities')
         .insert([
@@ -46,7 +46,7 @@ export async function updateActivity(
     activityId: string,
     activity: Partial<Omit<Activity, 'id' | 'user_id'>>
 ) {
-    const supabase = await createClient();
+    const supabase = createClient();
     const { error } = await supabase
         .from('activities')
         .update(activity)
@@ -60,7 +60,7 @@ export async function updateActivity(
 }
 
 export async function deleteActivity(userId: string, activityId: string) {
-    const supabase = await createClient();
+    const supabase = createClient();
     const { error } = await supabase
         .from('activities')
         .delete()

@@ -24,7 +24,7 @@ import {
     AlertDialogTitle,
     AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { getActivities, addActivity, updateActivity, deleteActivity } from "@/lib/services/activity-service";
+import { getActivities, addActivity, updateActivity, deleteActivity } from "@/lib/supabase/activities";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 
