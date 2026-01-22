@@ -24,8 +24,14 @@ export const parseUPILink = (url: string): UPIParsedData | null => {
     }
 };
 
-export const generateUPILink = (data: UPIParsedData): string => {
+export const generateUPILink = (data: UPIParsedData, appScheme?: string): string => {
     const { vpa, name, amount, currency = 'INR', transactionNote } = data;
+
+    // If no VPA, try to launch the app directly using its scheme
+    if (!vpa) {
+        return appScheme || 'upi://pay';
+    }
+
     const params = new URLSearchParams();
     params.append('pa', vpa);
     if (name) params.append('pn', name);

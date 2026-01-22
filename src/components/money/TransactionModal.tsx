@@ -110,30 +110,16 @@ export function TransactionModal({
     };
 
     const handleUPIPayClick = () => {
-        if (!upiVpa) {
-            toast({
-                title: "UPI ID Missing",
-                description: "Please enter a UPI ID or scan a QR code first.",
-                variant: "destructive"
-            });
-            return;
-        }
-        if (!amount || amount <= 0) {
-            toast({
-                title: "Amount Missing",
-                description: "Please enter an amount to pay.",
-                variant: "destructive"
-            });
-            return;
-        }
         setIsUPIPayModalOpen(true);
     };
 
     const handleUPIStatus = async (status: 'success' | 'failed') => {
         setIsUPIPayModalOpen(false);
         if (status === 'success') {
-            // Automatically submit if payment succeeded
-            await form.handleSubmit(onSubmit)();
+            toast({
+                title: "Payment Success",
+                description: "Review and save your transaction details.",
+            });
         } else {
             toast({
                 title: "Payment Failed",
@@ -411,16 +397,14 @@ export function TransactionModal({
                                         )}
                                     />
                                 </div>
-                                {upiVpa && (
-                                    <Button
-                                        type="button"
-                                        className="w-full h-10 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold gap-2 shadow-lg shadow-indigo-100"
-                                        onClick={handleUPIPayClick}
-                                    >
-                                        <Smartphone className="h-4 w-4" />
-                                        Pay ₹{amount || 0} with UPI
-                                    </Button>
-                                )}
+                                <Button
+                                    type="button"
+                                    className="w-full h-10 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold gap-2 shadow-lg shadow-indigo-100"
+                                    onClick={handleUPIPayClick}
+                                >
+                                    <Smartphone className="h-4 w-4" />
+                                    {upiVpa ? `Pay ₹${amount || 0} with UPI` : 'Open UPI App'}
+                                </Button>
                             </div>
                         )}
 
