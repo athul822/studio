@@ -175,7 +175,7 @@ export function BudgetManagement({ userId, onClose }: { userId: string; onClose:
             </div>
 
             <Dialog open={isAddModalOpen} onOpenChange={setIsAddModalOpen}>
-                <DialogContent className="sm:max-w-[400px] rounded-3xl">
+                <DialogContent className="sm:max-w-[400px] rounded-3xl max-h-[90vh] overflow-y-auto">
                     <DialogHeader>
                         <DialogTitle>Set Category Budget</DialogTitle>
                     </DialogHeader>

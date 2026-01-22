@@ -210,7 +210,7 @@ export function DebtManagement({ userId, sources, onClose }: DebtManagementProps
 
             {/* Manual Add Debt Modal */}
             <Dialog open={isAddModalOpen} onOpenChange={setIsAddModalOpen}>
-                <DialogContent className="sm:max-w-[400px] rounded-3xl">
+                <DialogContent className="sm:max-w-[400px] rounded-3xl max-h-[90vh] overflow-y-auto">
                     <DialogHeader>
                         <DialogTitle>New Debt/Credit Entry</DialogTitle>
                     </DialogHeader>
