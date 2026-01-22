@@ -6,7 +6,13 @@ import { format } from "date-fns";
 import { ArrowUpCircle, ArrowDownCircle, ArrowRightCircle, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-export function RecentTransactions({ transactions }: { transactions: Transaction[] }) {
+export function RecentTransactions({
+    transactions,
+    onEditTransaction
+}: {
+    transactions: Transaction[];
+    onEditTransaction?: (tx: Transaction) => void;
+}) {
     return (
         <Card className="border-none shadow-sm bg-muted/30">
             <CardHeader className="flex flex-row items-center justify-between">
@@ -17,7 +23,11 @@ export function RecentTransactions({ transactions }: { transactions: Transaction
             </CardHeader>
             <CardContent className="space-y-1">
                 {transactions.map(tx => (
-                    <div key={tx.id} className="flex items-center justify-between p-3 rounded-xl bg-white shadow-sm border border-slate-50 mb-2">
+                    <div
+                        key={tx.id}
+                        className="flex items-center justify-between p-3 rounded-xl bg-white shadow-sm border border-slate-50 mb-2 cursor-pointer hover:shadow-md transition-shadow group"
+                        onClick={() => onEditTransaction?.(tx)}
+                    >
                         <div className="flex items-center gap-3">
                             <div className={`p-1.5 rounded-full ${tx.type === 'income' ? 'bg-emerald-50 text-emerald-600' :
                                     tx.type === 'expense' ? 'bg-rose-50 text-rose-600' :
@@ -28,7 +38,7 @@ export function RecentTransactions({ transactions }: { transactions: Transaction
                                         <ArrowRightCircle className="h-5 w-5" />}
                             </div>
                             <div className="min-w-0">
-                                <p className="font-semibold text-sm truncate">{tx.description || tx.category}</p>
+                                <p className="font-semibold text-sm truncate group-hover:text-primary transition-colors">{tx.description || tx.category}</p>
                                 <p className="text-[10px] text-muted-foreground uppercase tracking-tight">
                                     {format(new Date(tx.transaction_date), 'MMM d, yyyy')} • {tx.category}
                                 </p>

@@ -32,6 +32,35 @@ export async function addMoneySource(
     return data as MoneySource;
 }
 
+export async function updateMoneySource(
+    userId: string,
+    sourceId: string,
+    updates: Partial<Omit<MoneySource, 'id' | 'user_id' | 'created_at' | 'updated_at'>>
+) {
+    const supabase = createClient();
+    const { data, error } = await supabase
+        .from('money_sources')
+        .update(updates)
+        .eq('id', sourceId)
+        .eq('user_id', userId)
+        .select()
+        .single();
+
+    if (error) throw error;
+    return data as MoneySource;
+}
+
+export async function deleteMoneySource(userId: string, sourceId: string) {
+    const supabase = createClient();
+    const { error } = await supabase
+        .from('money_sources')
+        .delete()
+        .eq('id', sourceId)
+        .eq('user_id', userId);
+
+    if (error) throw error;
+}
+
 // Transactions
 export async function getTransactions(userId: string, limit = 50): Promise<Transaction[]> {
     const supabase = createClient();
@@ -55,8 +84,6 @@ export async function addTransaction(
 ) {
     const supabase = createClient();
 
-    // In a real app, this should be a database transaction or function
-    // to ensure atomicity of transaction logging and balance updating.
     const { data, error } = await supabase
         .from('transactions')
         .insert([{ ...transaction, user_id: userId }])
@@ -65,23 +92,98 @@ export async function addTransaction(
 
     if (error) throw error;
 
-    // Update balances
-    if (transaction.type === 'expense' && transaction.source_id) {
-        await updateSourceBalance(userId, transaction.source_id, -transaction.amount);
-    } else if (transaction.type === 'income' && transaction.source_id) {
-        await updateSourceBalance(userId, transaction.source_id, transaction.amount);
-    } else if (transaction.type === 'transfer' && transaction.source_id && transaction.destination_id) {
-        await updateSourceBalance(userId, transaction.source_id, -transaction.amount);
-        await updateSourceBalance(userId, transaction.destination_id, transaction.amount);
-    }
+    await applyTransactionEffect(userId, data as Transaction);
 
     return data as Transaction;
+}
+
+export async function updateTransaction(
+    userId: string,
+    transactionId: string,
+    updates: Partial<Omit<Transaction, 'id' | 'user_id' | 'created_at' | 'updated_at'>>
+) {
+    const supabase = createClient();
+
+    const { data: oldTx, error: fetchError } = await supabase
+        .from('transactions')
+        .select('*')
+        .eq('id', transactionId)
+        .eq('user_id', userId)
+        .single();
+
+    if (fetchError || !oldTx) throw fetchError || new Error('Transaction not found');
+
+    await revertTransactionEffect(userId, oldTx as Transaction);
+
+    const { data: newTx, error: updateError } = await supabase
+        .from('transactions')
+        .update(updates)
+        .eq('id', transactionId)
+        .eq('user_id', userId)
+        .select()
+        .single();
+
+    if (updateError) {
+        await applyTransactionEffect(userId, oldTx as Transaction);
+        throw updateError;
+    }
+
+    await applyTransactionEffect(userId, newTx as Transaction);
+
+    return newTx as Transaction;
+}
+
+export async function deleteTransaction(userId: string, transactionId: string) {
+    const supabase = createClient();
+
+    const { data: tx, error: fetchError } = await supabase
+        .from('transactions')
+        .select('*')
+        .eq('id', transactionId)
+        .eq('user_id', userId)
+        .single();
+
+    if (fetchError || !tx) throw fetchError || new Error('Transaction not found');
+
+    await revertTransactionEffect(userId, tx as Transaction);
+
+    const { error: deleteError } = await supabase
+        .from('transactions')
+        .delete()
+        .eq('id', transactionId)
+        .eq('user_id', userId);
+
+    if (deleteError) {
+        await applyTransactionEffect(userId, tx as Transaction);
+        throw deleteError;
+    }
+}
+
+async function applyTransactionEffect(userId: string, tx: Transaction) {
+    if (tx.type === 'expense' && tx.source_id) {
+        await updateSourceBalance(userId, tx.source_id, -tx.amount);
+    } else if (tx.type === 'income' && tx.source_id) {
+        await updateSourceBalance(userId, tx.source_id, tx.amount);
+    } else if (tx.type === 'transfer' && tx.source_id && tx.destination_id) {
+        await updateSourceBalance(userId, tx.source_id, -tx.amount);
+        await updateSourceBalance(userId, tx.destination_id, tx.amount);
+    }
+}
+
+async function revertTransactionEffect(userId: string, tx: Transaction) {
+    if (tx.type === 'expense' && tx.source_id) {
+        await updateSourceBalance(userId, tx.source_id, tx.amount);
+    } else if (tx.type === 'income' && tx.source_id) {
+        await updateSourceBalance(userId, tx.source_id, -tx.amount);
+    } else if (tx.type === 'transfer' && tx.source_id && tx.destination_id) {
+        await updateSourceBalance(userId, tx.source_id, tx.amount);
+        await updateSourceBalance(userId, tx.destination_id, -tx.amount);
+    }
 }
 
 async function updateSourceBalance(userId: string, sourceId: string, delta: number) {
     const supabase = createClient();
 
-    // Fetch current balance first to be safe, or use a RPC call for atomic increment
     const { data: source } = await supabase
         .from('money_sources')
         .select('current_balance')
