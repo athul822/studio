@@ -11,8 +11,14 @@ import { Button } from "@/components/ui/button";
 import { PlusCircle, Search, Filter } from "lucide-react";
 import { useEffect, useState, useCallback } from "react";
 import { MoneySource, Transaction } from "@/lib/types";
-import { getMoneySources, getTransactions } from "@/lib/supabase/money";
+import { getMoneySources, getTransactions, getDebts } from "@/lib/supabase/money"; // Added getDebts
 import { useAuth } from "@/hooks/use-auth";
+import { DebtManagement } from "@/components/money/DebtManagement";
+import { BudgetManagement } from "@/components/money/BudgetManagement";
+import { SavingsManagement } from "@/components/money/SavingsManagement";
+import { Debt } from "@/lib/types";
+import { PiggyBank, Target, Users, BarChart3, ChevronLeft } from "lucide-react";
+import { Card } from "@/components/ui/card";
 
 export default function MoneyStatsPage() {
     const { user } = useAuth();
@@ -28,15 +34,21 @@ export default function MoneyStatsPage() {
     const [editingSource, setEditingSource] = useState<MoneySource | undefined>(undefined);
     const [editingTransaction, setEditingTransaction] = useState<Transaction | undefined>(undefined);
 
+    // Navigation state
+    const [activeSection, setActiveSection] = useState<'main' | 'debts' | 'budgets' | 'savings'>('main');
+    const [debts, setDebts] = useState<Debt[]>([]);
+
     const fetchData = useCallback(async () => {
         if (!user) return;
         try {
-            const [sourcesData, txData] = await Promise.all([
+            const [sourcesData, txData, debtData] = await Promise.all([
                 getMoneySources(user.id),
-                getTransactions(user.id, 10)
+                getTransactions(user.id, 10),
+                getDebts(user.id)
             ]);
             setSources(sourcesData);
             setTransactions(txData);
+            setDebts(debtData);
         } catch (error) {
             console.error("Error loading money data:", error);
         } finally {
@@ -80,44 +92,50 @@ export default function MoneyStatsPage() {
         return <div className="p-8 text-center text-muted-foreground">Loading financial data...</div>;
     }
 
-    return (
-        <div className="p-4 md:p-6 space-y-6 bg-slate-50 min-h-screen pb-20">
-            {/* Header section */}
-            <div className="flex flex-col gap-4">
-                <div className="flex items-center justify-between">
-                    <div>
-                        <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Money Tracker</h1>
-                        <p className="text-sm text-slate-500">Manage your wealth and flow</p>
-                    </div>
-                </div>
+    // Calculations for summary cards
+    const netWorth = sources.reduce((acc, s) => acc + Number(s.current_balance), 0);
+    const owesMe = debts.filter(d => d.type === 'owed_to_me' && d.status !== 'settled').reduce((acc, d) => acc + Number(d.current_balance), 0);
+    const iOwe = debts.filter(d => (d.type === 'owed_by_me' || d.type === 'loan') && d.status !== 'settled').reduce((acc, d) => acc + Number(d.current_balance), 0);
 
-                {/* Quick actions row */}
-                <div className="flex gap-2 w-full overflow-x-auto pb-1 scrollbar-hide justify-between">
-
-                    <Button
-                        variant="outline"
-                        onClick={() => setIsTxModalOpen(true)}
-                        className="rounded-full gap-2 shadow-sm font-semibold whitespace-nowrap bg-white"
-                    >
-                        <PlusCircle className="h-4 w-4" /> Add Transaction
-                    </Button>
-                    <div className="flex gap-2">
-                        <Button variant="outline" size="icon" className="rounded-full shadow-sm flex-shrink-0 bg-white">
-                            <Search className="h-4 w-4" />
-                        </Button>
-                        <Button variant="outline" size="icon" className="rounded-full shadow-sm flex-shrink-0 bg-white">
-                            <Filter className="h-4 w-4" />
-                        </Button>
-                    </div>
-                </div>
-            </div>
-
+    const renderMainContent = () => (
+        <>
             {/* Top Cards Section */}
             <MoneySummaryCards
-                netWorth={totalNetWorth}
+                netWorth={netWorth}
                 monthlyIncome={monthlyIncome}
                 monthlyExpense={monthlyExpense}
             />
+
+            {/* Debts Summary Card */}
+            <Card className="p-4 bg-white border border-slate-100 rounded-3xl shadow-sm overflow-hidden relative group">
+                <div className="flex items-center justify-between relative z-10">
+                    <div className="flex items-center gap-3">
+                        <div className="p-2 bg-indigo-50 rounded-xl text-indigo-600">
+                            <Users className="h-5 w-5" />
+                        </div>
+                        <div>
+                            <p className="text-sm font-bold text-slate-900">Debt Snapshot</p>
+                            <p className="text-[10px] text-slate-500 font-medium">Net Debt Position</p>
+                        </div>
+                    </div>
+                    <div className="text-right">
+                        <p className={`text-lg font-black ${(owesMe - iOwe) >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                            ₹{(owesMe - iOwe).toLocaleString()}
+                        </p>
+                    </div>
+                </div>
+                <div className="mt-4 grid grid-cols-2 gap-2 relative z-10">
+                    <div className="p-2 bg-emerald-50 rounded-xl">
+                        <p className="text-[8px] font-bold text-emerald-600 uppercase tracking-tighter">Owes Me</p>
+                        <p className="text-sm font-black text-emerald-700">₹{owesMe.toLocaleString()}</p>
+                    </div>
+                    <div className="p-2 bg-rose-50 rounded-xl">
+                        <p className="text-[8px] font-bold text-rose-600 uppercase tracking-tighter">I Owe</p>
+                        <p className="text-sm font-black text-rose-700">₹{iOwe.toLocaleString()}</p>
+                    </div>
+                </div>
+                <Users className="absolute -bottom-4 -right-4 h-24 w-24 text-slate-50 opacity-10" />
+            </Card>
 
             {/* Sources & History Grid */}
             <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
@@ -136,25 +154,99 @@ export default function MoneyStatsPage() {
                 </div>
             </div>
 
-            {/* Extra Tools Placeholder Section */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <Button variant="ghost" className="flex flex-col h-auto py-4 bg-white border border-slate-100 rounded-2xl shadow-sm hover:shadow-md transition-all">
-                    <span className="text-xs font-semibold text-slate-500 mb-2 uppercase tracking-wider">Budgets</span>
-                    <span className="text-xl font-bold text-indigo-600">Plan</span>
+            {/* Tools Menu Grid */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <Button
+                    variant="ghost"
+                    onClick={() => setActiveSection('budgets')}
+                    className="flex flex-col h-auto py-5 bg-white border border-slate-100 rounded-3xl shadow-sm hover:shadow-md transition-all group"
+                >
+                    <div className="p-3 bg-indigo-50 rounded-2xl text-indigo-600 group-hover:scale-110 transition-transform mb-3">
+                        <Target className="h-6 w-6" />
+                    </div>
+                    <span className="text-[10px] font-bold text-slate-400 mb-1 uppercase tracking-widest">Planning</span>
+                    <span className="text-lg font-black text-slate-900">Budgets</span>
                 </Button>
-                <Button variant="ghost" className="flex flex-col h-auto py-4 bg-white border border-slate-100 rounded-2xl shadow-sm hover:shadow-md transition-all">
-                    <span className="text-xs font-semibold text-slate-500 mb-2 uppercase tracking-wider">Debts</span>
-                    <span className="text-xl font-bold text-rose-500">Owes</span>
+                <Button
+                    variant="ghost"
+                    onClick={() => setActiveSection('debts')}
+                    className="flex flex-col h-auto py-5 bg-white border border-slate-100 rounded-3xl shadow-sm hover:shadow-md transition-all group"
+                >
+                    <div className="p-3 bg-rose-50 rounded-2xl text-rose-500 group-hover:scale-110 transition-transform mb-3">
+                        <Users className="h-6 w-6" />
+                    </div>
+                    <span className="text-[10px] font-bold text-slate-400 mb-1 uppercase tracking-widest">Tracking</span>
+                    <span className="text-lg font-black text-slate-900">Debts</span>
                 </Button>
-                <Button variant="ghost" className="flex flex-col h-auto py-4 bg-white border border-slate-100 rounded-2xl shadow-sm hover:shadow-md transition-all">
-                    <span className="text-xs font-semibold text-slate-500 mb-2 uppercase tracking-wider">Reports</span>
-                    <span className="text-xl font-bold text-amber-500">Analysis</span>
+                <Button
+                    variant="ghost"
+                    onClick={() => setActiveSection('savings')}
+                    className="flex flex-col h-auto py-5 bg-white border border-slate-100 rounded-3xl shadow-sm hover:shadow-md transition-all group"
+                >
+                    <div className="p-3 bg-emerald-50 rounded-2xl text-emerald-600 group-hover:scale-110 transition-transform mb-3">
+                        <PiggyBank className="h-6 w-6" />
+                    </div>
+                    <span className="text-[10px] font-bold text-slate-400 mb-1 uppercase tracking-widest">Future</span>
+                    <span className="text-lg font-black text-slate-900">Savings</span>
                 </Button>
-                <Button variant="ghost" className="flex flex-col h-auto py-4 bg-white border border-slate-100 rounded-2xl shadow-sm hover:shadow-md transition-all">
-                    <span className="text-xs font-semibold text-slate-500 mb-2 uppercase tracking-wider">Savings</span>
-                    <span className="text-xl font-bold text-emerald-500">Goals</span>
+                <Button
+                    variant="ghost"
+                    className="flex flex-col h-auto py-5 bg-white border border-slate-100 rounded-3xl shadow-sm hover:shadow-md transition-all group opacity-60"
+                >
+                    <div className="p-3 bg-amber-50 rounded-2xl text-amber-500 group-hover:scale-110 transition-transform mb-3">
+                        <BarChart3 className="h-6 w-6" />
+                    </div>
+                    <span className="text-[10px] font-bold text-slate-400 mb-1 uppercase tracking-widest">Analysis</span>
+                    <span className="text-lg font-black text-slate-900">Reports</span>
                 </Button>
             </div>
+        </>
+    );
+
+    return (
+        <div className="p-4 md:p-6 space-y-6 bg-slate-50 min-h-screen pb-20">
+            {/* Header section */}
+            <div className="flex flex-col gap-4">
+                <div className="flex items-center justify-between">
+                    <div>
+                        <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Money Tracker</h1>
+                        <p className="text-sm text-slate-500">Manage your wealth and flow</p>
+                    </div>
+                </div>
+
+                {/* Quick actions row */}
+                <div className="flex gap-2 w-full overflow-x-auto pb-1 scrollbar-hide justify-between">
+                    <Button
+                        variant="outline"
+                        onClick={() => setIsTxModalOpen(true)}
+                        className="rounded-full gap-2 shadow-sm font-semibold whitespace-nowrap bg-white"
+                    >
+                        <PlusCircle className="h-4 w-4" /> Add Transaction
+                    </Button>
+                    {activeSection !== 'main' && (
+                        <Button
+                            variant="ghost"
+                            onClick={() => setActiveSection('main')}
+                            className="rounded-full gap-2 shadow-sm font-semibold whitespace-nowrap bg-white border"
+                        >
+                            <ChevronLeft className="h-4 w-4" /> Home
+                        </Button>
+                    )}
+                    <div className="flex gap-2">
+                        <Button variant="outline" size="icon" className="rounded-full shadow-sm flex-shrink-0 bg-white">
+                            <Search className="h-4 w-4" />
+                        </Button>
+                        <Button variant="outline" size="icon" className="rounded-full shadow-sm flex-shrink-0 bg-white">
+                            <Filter className="h-4 w-4" />
+                        </Button>
+                    </div>
+                </div>
+            </div>
+
+            {activeSection === 'main' && renderMainContent()}
+            {activeSection === 'debts' && user && <DebtManagement userId={user.id} sources={sources} onClose={() => setActiveSection('main')} />}
+            {activeSection === 'budgets' && user && <BudgetManagement userId={user.id} onClose={() => setActiveSection('main')} />}
+            {activeSection === 'savings' && user && <SavingsManagement userId={user.id} onClose={() => setActiveSection('main')} />}
 
             {/* Modals */}
             {user && (

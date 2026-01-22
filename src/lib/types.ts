@@ -182,3 +182,17 @@ export type Budget = {
   created_at: string;
   updated_at: string;
 };
+
+export type SavingsGoal = {
+  id: string;
+  user_id: string;
+  name: string;
+  target_amount: number;
+  current_amount: number;
+  target_date?: string;
+  color?: string;
+  icon?: string;
+  status: 'active' | 'completed' | 'archived';
+  created_at: string;
+  updated_at: string;
+};

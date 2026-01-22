@@ -23,7 +23,7 @@ export function UPIPaymentModal({ isOpen, onClose, upiData, onStatusChange }: UP
     const [hasLaunched, setHasLaunched] = useState(false);
 
     const handleLaunchApp = (app: typeof UPI_APPS[0]) => {
-        const upiLink = generateUPILink(upiData);
+        const upiLink = generateUPILink(upiData, app.scheme);
 
         // In mobile browsers, upi:// links are usually handled by the OS
         // Some apps might have specific schemes but the generic upi://pay is standard
@@ -47,11 +47,13 @@ export function UPIPaymentModal({ isOpen, onClose, upiData, onStatusChange }: UP
                             <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100">
                                 <p className="text-sm font-medium text-slate-500 uppercase tracking-wider mb-1">Paying To</p>
                                 <p className="text-lg font-bold text-slate-900">{upiData.name || 'UPI Merchant'}</p>
-                                <p className="text-sm text-slate-500">{upiData.vpa}</p>
-                                <div className="mt-3 flex items-baseline gap-1">
-                                    <span className="text-sm font-medium text-slate-500">Amount:</span>
-                                    <span className="text-2xl font-black text-indigo-600">₹{upiData.amount || '0'}</span>
-                                </div>
+                                <p className="text-sm text-slate-500">{upiData.vpa || 'Generic Launch (No VPA)'}</p>
+                                {upiData.amount && (
+                                    <div className="mt-3 flex items-baseline gap-1">
+                                        <span className="text-sm font-medium text-slate-500">Amount:</span>
+                                        <span className="text-2xl font-black text-indigo-600">₹{upiData.amount}</span>
+                                    </div>
+                                )}
                             </div>
 
                             <div className="grid grid-cols-3 gap-4">
