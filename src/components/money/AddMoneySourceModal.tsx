@@ -224,7 +224,7 @@ export function AddMoneySourceModal({
                                 name="current_balance"
                                 render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel>Initial Balance</FormLabel>
+                                        <FormLabel>Initial Balance (₹)</FormLabel>
                                         <FormControl>
                                             <Input type="number" step="0.01" {...field} />
                                         </FormControl>

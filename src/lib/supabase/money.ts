@@ -168,6 +168,31 @@ async function applyTransactionEffect(userId: string, tx: Transaction) {
         await updateSourceBalance(userId, tx.source_id, -tx.amount);
         await updateSourceBalance(userId, tx.destination_id, tx.amount);
     }
+
+    // Handle Linked Debt Effect
+    const linkedDebtId = tx.metadata?.linked_debt_id;
+    if (linkedDebtId) {
+        const supabase = createClient();
+        const { data: debt } = await supabase
+            .from('debts')
+            .select('current_balance, status')
+            .eq('id', linkedDebtId)
+            .eq('user_id', userId)
+            .single();
+
+        if (debt) {
+            const newDebtBalance = Math.max(0, Number(debt.current_balance) - tx.amount);
+            await supabase
+                .from('debts')
+                .update({
+                    current_balance: newDebtBalance,
+                    status: newDebtBalance <= 0 ? 'settled' : debt.status,
+                    updated_at: new Date().toISOString()
+                })
+                .eq('id', linkedDebtId)
+                .eq('user_id', userId);
+        }
+    }
 }
 
 async function revertTransactionEffect(userId: string, tx: Transaction) {
@@ -178,6 +203,31 @@ async function revertTransactionEffect(userId: string, tx: Transaction) {
     } else if (tx.type === 'transfer' && tx.source_id && tx.destination_id) {
         await updateSourceBalance(userId, tx.source_id, tx.amount);
         await updateSourceBalance(userId, tx.destination_id, -tx.amount);
+    }
+
+    // Handle Linked Debt Reversal
+    const linkedDebtId = tx.metadata?.linked_debt_id;
+    if (linkedDebtId) {
+        const supabase = createClient();
+        const { data: debt } = await supabase
+            .from('debts')
+            .select('current_balance, status')
+            .eq('id', linkedDebtId)
+            .eq('user_id', userId)
+            .single();
+
+        if (debt) {
+            const restoredBalance = Number(debt.current_balance) + tx.amount;
+            await supabase
+                .from('debts')
+                .update({
+                    current_balance: restoredBalance,
+                    status: restoredBalance > 0 ? 'active' : 'settled',
+                    updated_at: new Date().toISOString()
+                })
+                .eq('id', linkedDebtId)
+                .eq('user_id', userId);
+        }
     }
 }
 
