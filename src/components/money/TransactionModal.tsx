@@ -29,9 +29,9 @@ import {
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Transaction, MoneySource, DebtType, Debt } from "@/lib/types";
-import { addTransaction, updateTransaction, deleteTransaction, addDebt, getDebts } from "@/lib/supabase/money";
+import { addTransaction, updateTransaction, deleteTransaction, addDebt, getDebts, getUsedCategories } from "@/lib/supabase/money";
 import { useToast } from "@/hooks/use-toast";
-import { Trash2, QrCode, Smartphone } from "lucide-react";
+import { Trash2, QrCode, Smartphone, X, Plus, Tags } from "lucide-react";
 import { QRScannerModal } from "./QRScannerModal";
 import { UPIPaymentModal } from "./UPIPaymentModal";
 import { UPIParsedData } from "@/lib/utils/upi";
@@ -80,11 +80,34 @@ export function TransactionModal({
     const [isQRScannerOpen, setIsQRScannerOpen] = useState(false);
     const [isUPIPayModalOpen, setIsUPIPayModalOpen] = useState(false);
     const [availableDebts, setAvailableDebts] = useState<Debt[]>([]);
+    const [availableCategories, setAvailableCategories] = useState<{ income: string[], expense: string[] }>({
+        income: [...INCOME_CATEGORIES],
+        expense: [...EXPENSE_CATEGORIES]
+    });
+
+    const [isCustomCategory, setIsCustomCategory] = useState(() => {
+        if (!initialData || initialData.type === 'transfer') return false;
+        const cats = initialData.type === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+        // Logic will need to check against default lists only, as fetched lists will include the custom one
+        return !cats.includes(initialData.category);
+    });
 
     useEffect(() => {
         if (isOpen && userId) {
-            getDebts(userId).then(data => {
-                setAvailableDebts(data.filter(d => d.status === 'active'));
+            Promise.all([
+                getDebts(userId),
+                getUsedCategories(userId)
+            ]).then(([debtsData, catsData]) => {
+                setAvailableDebts(debtsData.filter(d => d.status === 'active'));
+
+                if (catsData.length > 0) {
+                    const uniqueIncome = Array.from(new Set([...INCOME_CATEGORIES, ...catsData.filter(c => c.type === 'income').map(c => c.category)]));
+                    const uniqueExpense = Array.from(new Set([...EXPENSE_CATEGORIES, ...catsData.filter(c => c.type === 'expense').map(c => c.category)]));
+                    setAvailableCategories({
+                        income: uniqueIncome,
+                        expense: uniqueExpense
+                    });
+                }
             });
         }
     }, [isOpen, userId]);
@@ -263,6 +286,7 @@ export function TransactionModal({
                                         onValueChange={(val) => {
                                             field.onChange(val);
                                             form.setValue("category", val === 'income' ? 'Salary' : val === 'transfer' ? 'Transfer' : 'Food');
+                                            setIsCustomCategory(false);
                                         }}
                                         defaultValue={field.value}
                                     >
@@ -329,18 +353,59 @@ export function TransactionModal({
                                 render={({ field }) => (
                                     <FormItem>
                                         <FormLabel>Category</FormLabel>
-                                        <Select onValueChange={field.onChange} defaultValue={field.value} value={field.value}>
-                                            <FormControl>
-                                                <SelectTrigger>
-                                                    <SelectValue placeholder="Select Category" />
-                                                </SelectTrigger>
-                                            </FormControl>
-                                            <SelectContent>
-                                                {(type === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES).map(cat => (
-                                                    <SelectItem key={cat} value={cat}>{cat}</SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
+                                        {isCustomCategory ? (
+                                            <div className="flex gap-2">
+                                                <FormControl>
+                                                    <Input
+                                                        placeholder="Enter custom category name"
+                                                        {...field}
+                                                        autoFocus
+                                                    />
+                                                </FormControl>
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="icon"
+                                                    className="shrink-0"
+                                                    onClick={() => {
+                                                        setIsCustomCategory(false);
+                                                        const defaultCat = type === 'income' ? 'Salary' : 'Food';
+                                                        form.setValue("category", defaultCat);
+                                                    }}
+                                                >
+                                                    <X className="h-4 w-4" />
+                                                </Button>
+                                            </div>
+                                        ) : (
+                                            <Select
+                                                onValueChange={(val) => {
+                                                    if (val === 'custom_req_new') {
+                                                        setIsCustomCategory(true);
+                                                        field.onChange("");
+                                                    } else {
+                                                        field.onChange(val);
+                                                    }
+                                                }}
+                                                defaultValue={field.value}
+                                                value={field.value}
+                                            >
+                                                <FormControl>
+                                                    <SelectTrigger>
+                                                        <SelectValue placeholder="Select Category" />
+                                                    </SelectTrigger>
+                                                </FormControl>
+                                                <SelectContent>
+                                                    {(type === 'income' ? availableCategories.income : availableCategories.expense).map(cat => (
+                                                        <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                                                    ))}
+                                                    <SelectItem value="custom_req_new" className="text-indigo-600 font-bold bg-indigo-50 focus:bg-indigo-100 focus:text-indigo-700">
+                                                        <span className="flex items-center gap-2">
+                                                            <Plus className="h-4 w-4" /> Add New Category
+                                                        </span>
+                                                    </SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                        )}
                                     </FormItem>
                                 )}
                             />

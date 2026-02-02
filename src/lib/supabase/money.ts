@@ -480,3 +480,31 @@ export async function deleteSavingsGoal(userId: string, goalId: string) {
 
     if (error) throw error;
 }
+
+// Categories
+export async function getUsedCategories(userId: string): Promise<{ category: string; type: TransactionType }[]> {
+    const supabase = createClient();
+    // We fetch all transactions to get unique categories. 
+    // Ideally we would use a .rpc() call for 'select distinct category, type' but 
+    // for now we'll fetch fields and dedup on client to avoid SQL creation.
+    const { data, error } = await supabase
+        .from('transactions')
+        .select('category, type')
+        .eq('user_id', userId);
+
+    if (error) {
+        console.error('Error fetching categories:', error);
+        return [];
+    }
+
+    // Deduplicate
+    const unique = new Map<string, { category: string; type: TransactionType }>();
+    data.forEach((item: any) => {
+        const key = `${item.type}-${item.category}`;
+        if (!unique.has(key)) {
+            unique.set(key, { category: item.category, type: item.type });
+        }
+    });
+
+    return Array.from(unique.values());
+}
