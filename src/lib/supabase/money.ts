@@ -1,5 +1,5 @@
 import { createClient } from './client';
-import { MoneySource, Transaction, RecurringPayment, Debt, Budget, SavingsGoal } from '@/lib/types';
+import { MoneySource, Transaction, RecurringPayment, Debt, Budget, SavingsGoal, TransactionType } from '@/lib/types';
 
 // Money Sources
 export async function getMoneySources(userId: string): Promise<MoneySource[]> {
@@ -59,6 +59,52 @@ export async function deleteMoneySource(userId: string, sourceId: string) {
         .eq('user_id', userId);
 
     if (error) throw error;
+}
+
+export type TransactionFilters = {
+    monthYear?: string; // YYYY-MM
+    sourceId?: string | 'all';
+    type?: TransactionType | 'all';
+    search?: string;
+};
+
+export async function getFilteredTransactions(userId: string, filters: TransactionFilters): Promise<Transaction[]> {
+    const supabase = createClient();
+    let query = supabase
+        .from('transactions')
+        .select('*')
+        .eq('user_id', userId)
+        .order('transaction_date', { ascending: false });
+
+    if (filters.monthYear) {
+        const [year, month] = filters.monthYear.split('-');
+        const startDate = `${year}-${month}-01`;
+        const nextMonthDate = new Date(parseInt(year), parseInt(month), 1);
+        const endDate = nextMonthDate.toISOString().split('T')[0];
+
+        query = query.gte('transaction_date', startDate).lt('transaction_date', endDate);
+    }
+
+    if (filters.sourceId && filters.sourceId !== 'all') {
+        const sourceId = filters.sourceId;
+        query = query.or(`source_id.eq.${sourceId},destination_id.eq.${sourceId}`);
+    }
+
+    if (filters.type && filters.type !== 'all') {
+        query = query.eq('type', filters.type);
+    }
+
+    if (filters.search) {
+        query = query.ilike('description', `%${filters.search}%`);
+    }
+
+    const { data, error } = await query;
+
+    if (error) {
+        console.error('Error fetching filtered transactions:', error);
+        return [];
+    }
+    return data as Transaction[];
 }
 
 // Transactions
@@ -433,4 +479,32 @@ export async function deleteSavingsGoal(userId: string, goalId: string) {
         .eq('user_id', userId);
 
     if (error) throw error;
+}
+
+// Categories
+export async function getUsedCategories(userId: string): Promise<{ category: string; type: TransactionType }[]> {
+    const supabase = createClient();
+    // We fetch all transactions to get unique categories. 
+    // Ideally we would use a .rpc() call for 'select distinct category, type' but 
+    // for now we'll fetch fields and dedup on client to avoid SQL creation.
+    const { data, error } = await supabase
+        .from('transactions')
+        .select('category, type')
+        .eq('user_id', userId);
+
+    if (error) {
+        console.error('Error fetching categories:', error);
+        return [];
+    }
+
+    // Deduplicate
+    const unique = new Map<string, { category: string; type: TransactionType }>();
+    data.forEach((item: any) => {
+        const key = `${item.type}-${item.category}`;
+        if (!unique.has(key)) {
+            unique.set(key, { category: item.category, type: item.type });
+        }
+    });
+
+    return Array.from(unique.values());
 }

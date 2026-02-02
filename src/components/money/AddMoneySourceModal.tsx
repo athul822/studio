@@ -41,6 +41,7 @@ const sourceSchema = z.object({
     currency: z.string().default("INR"),
     icon: z.string().default("Landmark"),
     color: z.string().default("bg-blue-100 text-blue-600"),
+    credit_limit: z.coerce.number().optional(),
 });
 
 type SourceFormValues = z.infer<typeof sourceSchema>;
@@ -89,6 +90,7 @@ export function AddMoneySourceModal({
             currency: initialData.currency,
             icon: initialData.icon || "Landmark",
             color: initialData.color || "bg-blue-100 text-blue-600",
+            credit_limit: (initialData.metadata as any)?.credit_limit,
         } : {
             name: "",
             source_type: "bank_account",
@@ -96,8 +98,11 @@ export function AddMoneySourceModal({
             currency: "INR",
             icon: "Landmark",
             color: "bg-blue-100 text-blue-600",
+            credit_limit: undefined,
         }
     });
+
+    const sourceType = form.watch("source_type");
 
     async function onSubmit(data: SourceFormValues) {
         setIsSubmitting(true);
@@ -110,6 +115,7 @@ export function AddMoneySourceModal({
                     currency: data.currency,
                     icon: data.icon,
                     color: data.color,
+                    metadata: data.source_type === 'credit_card' ? { credit_limit: data.credit_limit } : {},
                 });
                 toast({ title: "Money source updated" });
             } else {
@@ -122,7 +128,8 @@ export function AddMoneySourceModal({
                     color: data.color,
                     display_order: 0,
                     is_active: true,
-                    metadata: {}
+
+                    metadata: data.source_type === 'credit_card' ? { credit_limit: data.credit_limit } : {}
                 });
                 toast({ title: "Money source added" });
             }
@@ -219,20 +226,68 @@ export function AddMoneySourceModal({
                                     </FormItem>
                                 )}
                             />
+
+                            {sourceType === 'credit_card' ? (
+                                <FormField
+                                    control={form.control}
+                                    name="credit_limit"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Total Credit Limit (₹)</FormLabel>
+                                            <FormControl>
+                                                <Input
+                                                    type="number"
+                                                    step="0.01"
+                                                    {...field}
+                                                    onChange={(e) => {
+                                                        field.onChange(e);
+                                                        // Auto-set current balance to limit if it's 0 (assuming fresh card)
+                                                        const val = parseFloat(e.target.value);
+                                                        if (!initialData && val > 0 && form.getValues('current_balance') === 0) {
+                                                            form.setValue('current_balance', val);
+                                                        }
+                                                    }}
+                                                />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                            ) : (
+                                <FormField
+                                    control={form.control}
+                                    name="current_balance"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Current Balance (₹)</FormLabel>
+                                            <FormControl>
+                                                <Input type="number" step="0.01" {...field} />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                            )}
+                        </div>
+
+                        {sourceType === 'credit_card' && (
                             <FormField
                                 control={form.control}
                                 name="current_balance"
                                 render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel>Initial Balance (₹)</FormLabel>
+                                        <FormLabel>Available Credit Now (₹)</FormLabel>
                                         <FormControl>
                                             <Input type="number" step="0.01" {...field} />
                                         </FormControl>
+                                        <div className="text-[10px] text-slate-500">
+                                            If you have used ₹5,000 from a ₹50,000 limit, enter ₹45,000 here.
+                                        </div>
                                         <FormMessage />
                                     </FormItem>
                                 )}
                             />
-                        </div>
+                        )}
 
                         <FormField
                             control={form.control}
@@ -297,6 +352,6 @@ export function AddMoneySourceModal({
                     </form>
                 </Form>
             </DialogContent>
-        </Dialog>
+        </Dialog >
     );
 }
