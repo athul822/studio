@@ -11,7 +11,8 @@ import { Button } from "@/components/ui/button";
 import { PlusCircle, Search, Filter } from "lucide-react";
 import { useEffect, useState, useCallback } from "react";
 import { MoneySource, Transaction } from "@/lib/types";
-import { getMoneySources, getTransactions, getDebts } from "@/lib/supabase/money"; // Added getDebts
+import { getMoneySources, getFilteredTransactions, getDebts } from "@/lib/supabase/money";
+import { format } from "date-fns";
 import { useAuth } from "@/hooks/use-auth";
 import { DebtManagement } from "@/components/money/DebtManagement";
 import { BudgetManagement } from "@/components/money/BudgetManagement";
@@ -38,13 +39,14 @@ export default function MoneyStatsPage() {
     // Navigation state
     const [activeSection, setActiveSection] = useState<'main' | 'debts' | 'budgets' | 'savings' | 'transactions'>('main');
     const [debts, setDebts] = useState<Debt[]>([]);
+    const [currentMonth, setCurrentMonth] = useState(new Date());
 
     const fetchData = useCallback(async () => {
         if (!user) return;
         try {
             const [sourcesData, txData, debtData] = await Promise.all([
                 getMoneySources(user.id),
-                getTransactions(user.id, 10),
+                getFilteredTransactions(user.id, { monthYear: format(currentMonth, 'yyyy-MM') }),
                 getDebts(user.id)
             ]);
             setSources(sourcesData);
@@ -55,7 +57,7 @@ export default function MoneyStatsPage() {
         } finally {
             setLoading(false);
         }
-    }, [user]);
+    }, [user, currentMonth]);
 
     useEffect(() => {
         fetchData();
@@ -105,6 +107,8 @@ export default function MoneyStatsPage() {
                 netWorth={netWorth}
                 monthlyIncome={monthlyIncome}
                 monthlyExpense={monthlyExpense}
+                selectedMonth={currentMonth}
+                onMonthChange={setCurrentMonth}
             />
 
             {/* Debts Summary Card */}
