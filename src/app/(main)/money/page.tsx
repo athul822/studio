@@ -16,6 +16,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { DebtManagement } from "@/components/money/DebtManagement";
 import { BudgetManagement } from "@/components/money/BudgetManagement";
 import { SavingsManagement } from "@/components/money/SavingsManagement";
+import { AllTransactionsView } from "@/components/money/AllTransactionsView";
 import { Debt } from "@/lib/types";
 import { PiggyBank, Target, Users, BarChart3, ChevronLeft } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -35,7 +36,7 @@ export default function MoneyStatsPage() {
     const [editingTransaction, setEditingTransaction] = useState<Transaction | undefined>(undefined);
 
     // Navigation state
-    const [activeSection, setActiveSection] = useState<'main' | 'debts' | 'budgets' | 'savings'>('main');
+    const [activeSection, setActiveSection] = useState<'main' | 'debts' | 'budgets' | 'savings' | 'transactions'>('main');
     const [debts, setDebts] = useState<Debt[]>([]);
 
     const fetchData = useCallback(async () => {
@@ -150,6 +151,7 @@ export default function MoneyStatsPage() {
                     <RecentTransactions
                         transactions={transactions}
                         onEditTransaction={handleEditTransaction}
+                        onViewAll={() => setActiveSection('transactions')}
                     />
                 </div>
             </div>
@@ -247,6 +249,14 @@ export default function MoneyStatsPage() {
             {activeSection === 'debts' && user && <DebtManagement userId={user.id} sources={sources} onClose={() => setActiveSection('main')} />}
             {activeSection === 'budgets' && user && <BudgetManagement userId={user.id} onClose={() => setActiveSection('main')} />}
             {activeSection === 'savings' && user && <SavingsManagement userId={user.id} onClose={() => setActiveSection('main')} />}
+            {activeSection === 'transactions' && user && (
+                <AllTransactionsView
+                    userId={user.id}
+                    sources={sources}
+                    onBack={() => setActiveSection('main')}
+                    onEditTransaction={handleEditTransaction}
+                />
+            )}
 
             {/* Modals */}
             {user && (
