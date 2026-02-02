@@ -25,6 +25,11 @@ export function MoneySourceList({ sources, onAddSource, onEditSource }: { source
             <CardContent className="space-y-3">
                 {sources.map(source => {
                     const Icon = ICON_MAP[source.icon || 'Landmark'] || Landmark;
+                    const isCC = source.source_type === 'credit_card';
+                    const creditLimit = Number(source.metadata?.credit_limit || 0);
+                    const available = Number(source.current_balance);
+                    const debt = isCC && creditLimit > 0 ? creditLimit - available : 0;
+
                     return (
                         <div
                             key={source.id}
@@ -45,6 +50,18 @@ export function MoneySourceList({ sources, onAddSource, onEditSource }: { source
                                     <p className={`font-bold text-sm ${source.current_balance < 0 ? 'text-rose-500' : 'text-slate-900'}`}>
                                         ₹{source.current_balance.toLocaleString()}
                                     </p>
+                                    {isCC && creditLimit > 0 && (
+                                        <div className="flex flex-col items-end">
+                                            <p className="text-[10px] text-muted-foreground">
+                                                / ₹{creditLimit.toLocaleString()} Limit
+                                            </p>
+                                            {debt > 0 && (
+                                                <p className="text-[10px] text-rose-600 font-semibold truncate">
+                                                    ₹{debt.toLocaleString()} Used
+                                                </p>
+                                            )}
+                                        </div>
+                                    )}
                                 </div>
                                 <MoreVertical className="h-4 w-4 opacity-0 group-hover:opacity-40 transition-opacity" />
                             </div>

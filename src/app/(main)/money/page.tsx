@@ -96,7 +96,12 @@ export default function MoneyStatsPage() {
     }
 
     // Calculations for summary cards
-    const netWorth = sources.reduce((acc, s) => acc + Number(s.current_balance), 0);
+    const netWorth = sources.reduce((acc, s) => {
+        if (s.source_type === 'credit_card' && s.metadata?.credit_limit) {
+            return acc + (Number(s.current_balance) - Number(s.metadata.credit_limit));
+        }
+        return acc + Number(s.current_balance);
+    }, 0);
     const owesMe = debts.filter(d => d.type === 'owed_to_me' && d.status !== 'settled').reduce((acc, d) => acc + Number(d.current_balance), 0);
     const iOwe = debts.filter(d => (d.type === 'owed_by_me' || d.type === 'loan') && d.status !== 'settled').reduce((acc, d) => acc + Number(d.current_balance), 0);
 
