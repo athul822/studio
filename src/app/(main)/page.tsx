@@ -128,6 +128,8 @@ const StreakCard = () => {
     )
 }
 
+import { FitnessSummaryCard } from "@/components/fitness/FitnessSummaryCard";
+
 const GoalsCard = ({ goals }: { goals: Goal[] }) => {
     const activeGoals = goals.filter(g => g.status === 'active').slice(0, 3);
 
@@ -257,6 +259,7 @@ export default function DashboardPage() {
             <DaysLeftCard />
 
             <MoneySnapshotCard sources={data.sources} transactions={data.transactions} />
+            <FitnessSummaryCard />
 
             <div className="grid grid-cols-2 gap-4">
                 <SummaryCard
