@@ -186,7 +186,7 @@ const AboutSection = () => {
                 <CardTitle className="flex items-center gap-2"><Info className="h-5 w-5 text-primary" />About</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-                <p className="text-sm text-muted-foreground">LifeSync v1.0.0</p>
+                <p className="text-sm text-muted-foreground">Lifetracker v1.0.0</p>
                 <Button variant="outline" className="w-full">Seed Mock Data</Button>
                 <Button variant="destructive" className="w-full" onClick={logout}>Log Out</Button>
             </CardContent>
@@ -194,6 +194,7 @@ const AboutSection = () => {
     )
 }
 
+import { GoogleFitConnect } from "@/components/fitness/GoogleFitConnect";
 
 export default function SettingsPage() {
     return (
@@ -202,6 +203,8 @@ export default function SettingsPage() {
                 <SettingsIcon className="h-6 w-6 text-primary" />
                 Settings
             </h1>
+
+            <GoogleFitConnect />
 
             <div className="space-y-4">
                 <ActivitySettings />
