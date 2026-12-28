@@ -11,6 +11,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { formatLocalMonth } from "@/lib/utils/date";
 
 const EXPENSE_CATEGORIES = ["Food", "Transport", "Shopping", "Bills", "Rent", "Entertainment", "Health", "Other"];
 
@@ -28,7 +29,7 @@ export function BudgetManagement({ userId, onClose }: { userId: string; onClose:
         alert_threshold: 80
     });
 
-    const currentMonth = new Date().toISOString().slice(0, 7); // YYYY-MM
+    const currentMonth = formatLocalMonth(); // YYYY-MM
 
     const fetchData = async () => {
         try {

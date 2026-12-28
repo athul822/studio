@@ -23,6 +23,7 @@ import { goalsService } from "@/lib/supabase/goals";
 import { getDailyLog, getRecentLogs } from "@/lib/supabase/daily-logs";
 import { getMoneySources, getTransactions } from "@/lib/supabase/money";
 import { calculateNetWorth } from "@/lib/utils/money";
+import { formatLocalDate, formatLocalMonth, parseLocalDate } from "@/lib/utils/date";
 import { Activity, Goal, DailyLog, DailyLogItem, MoneySource, Transaction } from "@/lib/types";
 
 const DaysLeftCard = () => {
@@ -50,8 +51,7 @@ const DaysLeftCard = () => {
 
 const MoneySnapshotCard = ({ sources, transactions }: { sources: MoneySource[], transactions: Transaction[] }) => {
     const netWorth = calculateNetWorth(sources);
-    const now = new Date();
-    const currentMonth = now.toISOString().slice(0, 7);
+    const currentMonth = formatLocalMonth();
 
     const monthlyIncome = transactions
         .filter(t => t.type === 'income' && t.transaction_date.startsWith(currentMonth))
@@ -145,7 +145,7 @@ const GoalsCard = ({ goals }: { goals: Goal[] }) => {
                 ) : (
                     activeGoals.map(goal => {
                         const progress = (goal.current_value / goal.target_value) * 100;
-                        const daysLeft = goal.end_date ? differenceInDays(new Date(goal.end_date), new Date()) : null;
+                        const daysLeft = goal.end_date ? differenceInDays(parseLocalDate(goal.end_date), new Date()) : null;
                         return (
                             <div key={goal.id} className="space-y-1.5">
                                 <div className="flex justify-between text-xs mb-1">
@@ -186,8 +186,8 @@ const DiaryPreview = ({ logs }: { logs: DailyLog[] }) => {
                     logs.map(log => (
                         <div key={log.id} className="flex items-start gap-4 p-3 rounded-2xl bg-slate-50/50 border border-slate-100/50">
                             <div className="flex-shrink-0 flex flex-col items-center justify-center h-10 w-10 rounded-xl bg-white shadow-sm border border-slate-100">
-                                <span className="text-xs font-black text-slate-900">{format(new Date(log.date), 'd')}</span>
-                                <span className="text-[8px] font-black text-slate-400 uppercase tracking-tighter -mt-1">{format(new Date(log.date), 'MMM')}</span>
+                                <span className="text-xs font-black text-slate-900">{format(parseLocalDate(log.date), 'd')}</span>
+                                <span className="text-[8px] font-black text-slate-400 uppercase tracking-tighter -mt-1">{format(parseLocalDate(log.date), 'MMM')}</span>
                             </div>
                             <div className="min-w-0 flex-1">
                                 <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed italic">"{log.reflection}"</p>
@@ -218,7 +218,7 @@ export default function DashboardPage() {
     const fetchData = useCallback(async () => {
         if (!user) return;
         try {
-            const today = new Date().toISOString().split('T')[0];
+            const today = formatLocalDate();
             const [activities, todayLog, goals, logs, sources, transactions] = await Promise.all([
                 getActivities(user.id),
                 getDailyLog(user.id, today),

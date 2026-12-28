@@ -28,6 +28,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { addDebt } from "@/lib/supabase/money";
 import { DebtType } from "@/lib/types";
+import { formatLocalDate, parseLocalDate } from "@/lib/utils/date";
 
 interface DebtManagementProps {
     userId: string;
@@ -86,7 +87,7 @@ export function DebtManagement({ userId, sources, onClose }: DebtManagementProps
                 current_balance: parseFloat(newDebt.amount),
                 interest_rate: 0,
                 interest_type: 'none',
-                start_date: new Date().toISOString().split('T')[0],
+                start_date: formatLocalDate(),
                 status: 'active'
             });
             toast({ title: "Debt record created" });
@@ -181,7 +182,7 @@ export function DebtManagement({ userId, sources, onClose }: DebtManagementProps
                                             ₹{debt.current_balance.toLocaleString()}
                                         </p>
                                         <p className="text-[8px] text-slate-400 font-medium uppercase tracking-tighter">
-                                            {new Date(debt.start_date).toLocaleDateString()}
+                                            {parseLocalDate(debt.start_date).toLocaleDateString()}
                                         </p>
                                     </div>
                                     <DropdownMenu>

@@ -1,6 +1,7 @@
 import { google } from 'googleapis';
 import { googleFitClient } from './client';
 import { createClient } from '@/lib/supabase/server';
+import { formatDateInTimeZone, getISTSyncRange } from '@/lib/utils/date';
 
 export const fitnessService = {
     async getAuthUrl() {
@@ -95,10 +96,8 @@ export const fitnessService = {
     },
 
     async syncDailyData(userId: string) {
-        // Sync for today and yesterday to ensure we catch up
-        const now = new Date();
-        const endOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999).getTime();
-        const startOfYesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 0, 0, 0, 0).getTime();
+        // Sync for today and yesterday in Asia/Kolkata regardless of server timezone
+        const { startTimeMillis: startOfYesterday, endTimeMillis: endOfDay } = getISTSyncRange();
 
         try {
             const data = await this.getFitnessData(userId, startOfYesterday, endOfDay);
@@ -108,7 +107,7 @@ export const fitnessService = {
             const supabase = await createClient();
 
             for (const bucket of data.bucket) {
-                const date = new Date(parseInt(bucket.startTimeMillis!)).toISOString().split('T')[0];
+                const date = formatDateInTimeZone(parseInt(bucket.startTimeMillis!, 10), 'Asia/Kolkata');
 
                 let stepCount = 0;
                 let calories = 0;

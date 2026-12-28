@@ -1,5 +1,6 @@
 import { createClient } from './client';
 import { MoneySource, Transaction, RecurringPayment, Debt, Budget, SavingsGoal, TransactionType } from '@/lib/types';
+import { getMonthDateRange } from '@/lib/utils/date';
 
 // Money Sources
 export async function getMoneySources(userId: string): Promise<MoneySource[]> {
@@ -77,11 +78,7 @@ export async function getFilteredTransactions(userId: string, filters: Transacti
         .order('transaction_date', { ascending: false });
 
     if (filters.monthYear) {
-        const [year, month] = filters.monthYear.split('-');
-        const startDate = `${year}-${month}-01`;
-        const nextMonthDate = new Date(parseInt(year), parseInt(month), 1);
-        const endDate = nextMonthDate.toISOString().split('T')[0];
-
+        const { startDate, endDate } = getMonthDateRange(filters.monthYear);
         query = query.gte('transaction_date', startDate).lt('transaction_date', endDate);
     }
 

@@ -1,6 +1,7 @@
 "use client"
 
 import { Bar, BarChart, Line, LineChart, XAxis, YAxis } from "recharts"
+import { parseLocalDate } from "@/lib/utils/date"
 
 import {
   Card,
@@ -110,7 +111,7 @@ export function TimeSpentChart() {
               tickLine={false}
               axisLine={false}
               tickMargin={8}
-              tickFormatter={(value) => new Date(value).toLocaleDateString('en-US', { day: 'numeric', month: 'short'})}
+              tickFormatter={(value) => parseLocalDate(value).toLocaleDateString('en-US', { day: 'numeric', month: 'short'})}
             />
             <ChartTooltip cursor={false} content={<ChartTooltipContent />} />
             <Line

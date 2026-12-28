@@ -35,6 +35,7 @@ import { Trash2, QrCode, Smartphone, X, Plus, Tags } from "lucide-react";
 import { QRScannerModal } from "./QRScannerModal";
 import { UPIPaymentModal } from "./UPIPaymentModal";
 import { UPIParsedData } from "@/lib/utils/upi";
+import { formatLocalDate } from "@/lib/utils/date";
 import { Switch } from "@/components/ui/switch";
 import { useEffect } from "react";
 
@@ -132,7 +133,7 @@ export function TransactionModal({
             type: "expense",
             category: "Food",
             amount: 0,
-            transaction_date: new Date().toISOString().split('T')[0],
+            transaction_date: formatLocalDate(),
             description: "",
             upi_vpa: "",
             upi_name: "",

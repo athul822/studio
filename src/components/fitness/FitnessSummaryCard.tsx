@@ -5,6 +5,7 @@ import { Activity, Footprints, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { formatLocalDate } from "@/lib/utils/date";
 
 export function FitnessSummaryCard() {
     const [steps, setSteps] = useState(0);
@@ -30,7 +31,7 @@ export function FitnessSummaryCard() {
             }
             setIsConnected(true);
 
-            const today = new Date().toISOString().split('T')[0];
+            const today = formatLocalDate();
             const { data } = await supabase
                 .from('fitness_data')
                 .select('step_count, calories_burned')

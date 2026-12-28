@@ -13,6 +13,7 @@ import {
 import { Progress } from "@/components/ui/progress";
 import { PlusCircle, Target, Pencil, Trash2, RefreshCw } from "lucide-react";
 import { differenceInDays, format } from "date-fns";
+import { parseLocalDate } from "@/lib/utils/date";
 import { Badge } from "@/components/ui/badge";
 import { goalsService } from "@/lib/supabase/goals";
 import { Goal } from "@/lib/types";
@@ -64,8 +65,8 @@ export default function GoalsPage() {
   const filteredGoals = goals.filter((goal) => {
     if (!goal.start_date && !goal.end_date) return true; // Show flexible goals always? Or just current?
 
-    const startYear = goal.start_date ? new Date(goal.start_date).getFullYear() : null;
-    const endYear = goal.end_date ? new Date(goal.end_date).getFullYear() : null;
+    const startYear = goal.start_date ? parseLocalDate(goal.start_date).getFullYear() : null;
+    const endYear = goal.end_date ? parseLocalDate(goal.end_date).getFullYear() : null;
 
     if (startYear === selectedYear || endYear === selectedYear) return true;
     if (startYear && endYear && selectedYear >= startYear && selectedYear <= endYear) return true;
@@ -196,7 +197,7 @@ export default function GoalsPage() {
               100
             );
             const daysLeft = goal.end_date
-              ? differenceInDays(new Date(goal.end_date), new Date())
+              ? differenceInDays(parseLocalDate(goal.end_date), new Date())
               : null;
 
             return (
@@ -273,7 +274,7 @@ export default function GoalsPage() {
                   </div>
                   <div className="flex items-center gap-3">
                     {goal.start_date && (
-                      <span>From {format(new Date(goal.start_date), "MMM d, yyyy")}</span>
+                      <span>From {format(parseLocalDate(goal.start_date), "MMM d, yyyy")}</span>
                     )}
                     {daysLeft !== null && (
                       <span className={daysLeft < 0 ? "text-destructive font-semibold" : ""}>

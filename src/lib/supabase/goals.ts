@@ -1,5 +1,6 @@
 import { createClient } from './client';
 import type { Goal } from '../types';
+import { parseLocalDate } from '../utils/date';
 
 export const goalsService = {
     async getGoals() {
@@ -144,7 +145,7 @@ export const goalsService = {
             }
             if (goal?.end_date) {
                 // End of day for end_date
-                const end = new Date(goal.end_date);
+                const end = parseLocalDate(goal.end_date);
                 end.setHours(23, 59, 59, 999);
                 query = query.lte('finished_at', end.toISOString());
             }

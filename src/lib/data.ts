@@ -1,4 +1,5 @@
 import type { Activity, Goal, DailyLog } from './types';
+import { formatLocalDate } from './utils/date';
 
 export const mockActivities: Activity[] = [
  
@@ -57,7 +58,7 @@ export const mockDailyLogs: DailyLog[] = [
   {
     id: 'l1',
     user_id: '1',
-    date: yesterday.toISOString().split('T')[0],
+    date: formatLocalDate(yesterday),
     reflection: 'Productive day overall. Made good progress on the game logic and managed to get a good workout in.',
     mood: 4,
     energy: 4,
@@ -73,7 +74,7 @@ export const mockDailyLogs: DailyLog[] = [
   {
     id: 'l2',
     user_id: '1',
-    date: twoDaysAgo.toISOString().split('T')[0],
+    date: formatLocalDate(twoDaysAgo),
     reflection: 'A bit of a slower day. Felt tired.',
     mood: 3,
     energy: 2,

@@ -7,6 +7,7 @@ import { Activity, Flame, Footprints, MapPin, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip } from "recharts";
 import { format, subDays } from "date-fns";
+import { formatLocalDate, parseLocalDate } from "@/lib/utils/date";
 
 type FitnessData = {
     date: string;
@@ -35,7 +36,7 @@ export default function FitnessDashboard() {
             .select('*')
             .eq('user_id', user.id)
             .order('date', { ascending: true })
-            .gte('date', subDays(new Date(), 7).toISOString())
+            .gte('date', formatLocalDate(subDays(new Date(), 7)))
             .limit(7);
 
         if (fitnessData) {
@@ -135,7 +136,7 @@ export default function FitnessDashboard() {
                                 fontSize={10}
                                 tickLine={false}
                                 axisLine={false}
-                                tickFormatter={(value) => format(new Date(value), 'EEE')}
+                                tickFormatter={(value) => format(parseLocalDate(value), 'EEE')}
                             />
                             <Tooltip
                                 contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}

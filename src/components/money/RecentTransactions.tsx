@@ -3,6 +3,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Transaction } from "@/lib/types";
 import { format } from "date-fns";
+import { parseLocalDate } from "@/lib/utils/date";
 import { ArrowUpCircle, ArrowDownCircle, ArrowRightCircle, ChevronRight, Utensils, Car, ShoppingBag, Receipt, Home, Gamepad2, HeartPulse, Wallet, Smile } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -47,7 +48,7 @@ export function TransactionItem({
                 <div className="min-w-0 flex-1">
                     <p className="font-semibold text-sm truncate group-hover:text-primary transition-colors">{tx.description || tx.category}</p>
                     <p className="text-[10px] text-muted-foreground uppercase tracking-tight truncate">
-                        {format(new Date(tx.transaction_date), 'MMM d, yyyy')} • {tx.category}
+                        {format(parseLocalDate(tx.transaction_date), 'MMM d, yyyy')} • {tx.category}
                     </p>
                 </div>
             </div>
