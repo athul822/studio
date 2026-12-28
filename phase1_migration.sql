@@ -233,6 +233,8 @@ DECLARE
   v_debt_balance NUMERIC;
   v_debt_status TEXT;
   v_restored_balance NUMERIC;
+  v_old_is_debt BOOLEAN;
+  v_new_is_debt BOOLEAN;
   v_applied_debt NUMERIC := 0;
   v_new_debt_balance NUMERIC;
   v_created_debt_text TEXT;
@@ -389,12 +391,14 @@ BEGIN
     v_metadata := v_metadata - 'linked_debt_id';
   END IF;
 
-  -- Update previously created debt if created_debt_id exists; never create a new debt on edit
+  -- Handle debt created by this transaction (update, remove, or create on off->on)
+  v_old_is_debt := COALESCE((v_old_tx.metadata->>'is_debt')::BOOLEAN, FALSE);
+  v_new_is_debt := COALESCE((v_metadata->>'is_debt')::BOOLEAN, FALSE);
   v_created_debt_text := NULLIF(BTRIM(COALESCE(v_old_tx.metadata->>'created_debt_id', '')), '');
+  v_debt_person_name := NULLIF(BTRIM(COALESCE(v_metadata->>'debt_person_name', '')), '');
+
   IF v_created_debt_text IS NOT NULL THEN
     v_created_debt_id := v_created_debt_text::UUID;
-    v_metadata := jsonb_set(v_metadata, '{created_debt_id}', to_jsonb(v_created_debt_id::TEXT));
-    v_debt_person_name := NULLIF(BTRIM(COALESCE(v_metadata->>'debt_person_name', '')), '');
 
     SELECT principal_amount, current_balance
     INTO v_old_principal, v_debt_balance
@@ -404,24 +408,75 @@ BEGIN
 
     IF FOUND THEN
       v_repaid_amount := GREATEST(0, v_old_principal - v_debt_balance);
-      v_new_debt_balance := GREATEST(0, p_amount - v_repaid_amount);
 
-      UPDATE public.debts
-      SET name = COALESCE(v_debt_person_name, name),
-          type = CASE
-            WHEN p_type = 'expense' THEN 'owed_to_me'
-            WHEN p_type = 'income' THEN 'owed_by_me'
-            ELSE type
-          END,
-          description = 'Created from transaction: ' || COALESCE(NULLIF(BTRIM(COALESCE(p_description, '')), ''), p_category, ''),
-          principal_amount = p_amount,
-          current_balance = v_new_debt_balance,
-          start_date = COALESCE(p_transaction_date, v_old_tx.transaction_date),
-          status = CASE WHEN v_new_debt_balance <= 0 THEN 'settled' ELSE 'active' END,
-          related_source_id = p_source_id,
-          updated_at = NOW()
-      WHERE id = v_created_debt_id AND user_id = v_user_id;
+      IF NOT v_new_is_debt OR p_type = 'transfer' THEN
+        IF v_repaid_amount > 0 THEN
+          RAISE EXCEPTION 'Cannot remove or convert debt-creating transaction because % has already been repaid on this debt', v_repaid_amount;
+        END IF;
+
+        DELETE FROM public.debts
+        WHERE id = v_created_debt_id AND user_id = v_user_id;
+
+        v_metadata := v_metadata - 'created_debt_id';
+      ELSE
+        IF p_amount < v_repaid_amount THEN
+          RAISE EXCEPTION 'Transaction amount (%) cannot be less than the amount already repaid (%)', p_amount, v_repaid_amount;
+        END IF;
+
+        v_new_debt_balance := p_amount - v_repaid_amount;
+        v_metadata := jsonb_set(v_metadata, '{created_debt_id}', to_jsonb(v_created_debt_id::TEXT));
+
+        UPDATE public.debts
+        SET name = COALESCE(v_debt_person_name, name),
+            type = CASE
+              WHEN p_type = 'expense' THEN 'owed_to_me'
+              WHEN p_type = 'income' THEN 'owed_by_me'
+              ELSE type
+            END,
+            description = 'Created from transaction: ' || COALESCE(NULLIF(BTRIM(COALESCE(p_description, '')), ''), p_category, ''),
+            principal_amount = p_amount,
+            current_balance = v_new_debt_balance,
+            start_date = COALESCE(p_transaction_date, v_old_tx.transaction_date),
+            status = CASE WHEN v_new_debt_balance <= 0 THEN 'settled' ELSE 'active' END,
+            related_source_id = p_source_id,
+            updated_at = NOW()
+        WHERE id = v_created_debt_id AND user_id = v_user_id;
+      END IF;
+    ELSIF NOT v_new_is_debt OR p_type = 'transfer' THEN
+      v_metadata := v_metadata - 'created_debt_id';
     END IF;
+  ELSIF NOT v_old_is_debt
+        AND v_new_is_debt
+        AND v_debt_person_name IS NOT NULL
+        AND p_type IN ('expense', 'income') THEN
+    INSERT INTO public.debts (
+      user_id,
+      name,
+      type,
+      description,
+      principal_amount,
+      current_balance,
+      interest_rate,
+      interest_type,
+      start_date,
+      status,
+      related_source_id
+    ) VALUES (
+      v_user_id,
+      v_debt_person_name,
+      CASE WHEN p_type = 'expense' THEN 'owed_to_me' ELSE 'owed_by_me' END,
+      'Created from transaction: ' || COALESCE(NULLIF(BTRIM(COALESCE(p_description, '')), ''), p_category, ''),
+      p_amount,
+      p_amount,
+      0,
+      'none',
+      COALESCE(p_transaction_date, v_old_tx.transaction_date),
+      'active',
+      p_source_id
+    )
+    RETURNING id INTO v_created_debt_id;
+
+    v_metadata := jsonb_set(v_metadata, '{created_debt_id}', to_jsonb(v_created_debt_id::TEXT));
   END IF;
 
   UPDATE public.transactions
@@ -459,6 +514,10 @@ DECLARE
   v_revert_amount NUMERIC;
   v_debt_balance NUMERIC;
   v_restored_balance NUMERIC;
+  v_created_debt_text TEXT;
+  v_created_debt_id UUID;
+  v_old_principal NUMERIC;
+  v_repaid_amount NUMERIC;
 BEGIN
   IF v_user_id IS NULL THEN
     RAISE EXCEPTION 'Not authenticated';
@@ -520,6 +579,28 @@ BEGIN
           status = CASE WHEN v_restored_balance > 0 THEN 'active' ELSE 'settled' END,
           updated_at = NOW()
       WHERE id = v_linked_debt_id AND user_id = v_user_id;
+    END IF;
+  END IF;
+
+  -- Delete created debt if nothing has been repaid; otherwise raise error
+  v_created_debt_text := NULLIF(BTRIM(COALESCE(v_tx.metadata->>'created_debt_id', '')), '');
+  IF v_created_debt_text IS NOT NULL THEN
+    v_created_debt_id := v_created_debt_text::UUID;
+
+    SELECT principal_amount, current_balance
+    INTO v_old_principal, v_debt_balance
+    FROM public.debts
+    WHERE id = v_created_debt_id AND user_id = v_user_id
+    FOR UPDATE;
+
+    IF FOUND THEN
+      v_repaid_amount := GREATEST(0, v_old_principal - v_debt_balance);
+      IF v_repaid_amount > 0 THEN
+        RAISE EXCEPTION 'Cannot delete transaction because % has already been repaid on its created debt', v_repaid_amount;
+      END IF;
+
+      DELETE FROM public.debts
+      WHERE id = v_created_debt_id AND user_id = v_user_id;
     END IF;
   END IF;
 

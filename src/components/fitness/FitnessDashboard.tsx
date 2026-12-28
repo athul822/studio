@@ -36,7 +36,7 @@ export default function FitnessDashboard() {
             .select('*')
             .eq('user_id', user.id)
             .order('date', { ascending: true })
-            .gte('date', formatLocalDate(subDays(new Date(), 7)))
+            .gte('date', formatLocalDate(subDays(new Date(), 6)))
             .limit(7);
 
         if (fitnessData) {
