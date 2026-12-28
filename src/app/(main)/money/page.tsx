@@ -12,6 +12,7 @@ import { PlusCircle, Search, Filter } from "lucide-react";
 import { useEffect, useState, useCallback } from "react";
 import { MoneySource, Transaction } from "@/lib/types";
 import { getMoneySources, getFilteredTransactions, getDebts } from "@/lib/supabase/money";
+import { calculateNetWorth } from "@/lib/utils/money";
 import { format } from "date-fns";
 import { useAuth } from "@/hooks/use-auth";
 import { DebtManagement } from "@/components/money/DebtManagement";
@@ -83,7 +84,6 @@ export default function MoneyStatsPage() {
         setEditingTransaction(undefined);
     };
 
-    const totalNetWorth = sources.reduce((acc, source) => acc + Number(source.current_balance), 0);
     const monthlyIncome = transactions
         .filter(t => t.type === 'income')
         .reduce((acc, t) => acc + Number(t.amount), 0);
@@ -96,12 +96,7 @@ export default function MoneyStatsPage() {
     }
 
     // Calculations for summary cards
-    const netWorth = sources.reduce((acc, s) => {
-        if (s.source_type === 'credit_card' && s.metadata?.credit_limit) {
-            return acc + (Number(s.current_balance) - Number(s.metadata.credit_limit));
-        }
-        return acc + Number(s.current_balance);
-    }, 0);
+    const netWorth = calculateNetWorth(sources);
     const owesMe = debts.filter(d => d.type === 'owed_to_me' && d.status !== 'settled').reduce((acc, d) => acc + Number(d.current_balance), 0);
     const iOwe = debts.filter(d => (d.type === 'owed_by_me' || d.type === 'loan') && d.status !== 'settled').reduce((acc, d) => acc + Number(d.current_balance), 0);
 

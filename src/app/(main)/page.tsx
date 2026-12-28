@@ -22,6 +22,7 @@ import { getActivities } from "@/lib/supabase/activities";
 import { goalsService } from "@/lib/supabase/goals";
 import { getDailyLog, getRecentLogs } from "@/lib/supabase/daily-logs";
 import { getMoneySources, getTransactions } from "@/lib/supabase/money";
+import { calculateNetWorth } from "@/lib/utils/money";
 import { Activity, Goal, DailyLog, DailyLogItem, MoneySource, Transaction } from "@/lib/types";
 
 const DaysLeftCard = () => {
@@ -48,7 +49,7 @@ const DaysLeftCard = () => {
 };
 
 const MoneySnapshotCard = ({ sources, transactions }: { sources: MoneySource[], transactions: Transaction[] }) => {
-    const netWorth = sources.reduce((acc, s) => acc + Number(s.current_balance), 0);
+    const netWorth = calculateNetWorth(sources);
     const now = new Date();
     const currentMonth = now.toISOString().slice(0, 7);
 
