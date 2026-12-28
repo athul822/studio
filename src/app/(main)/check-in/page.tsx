@@ -443,6 +443,25 @@ export default function CheckInPage() {
       const yesterdayStr = format(yesterday, 'yyyy-MM-dd');
       const todayStr = format(date, 'yyyy-MM-dd');
 
+      const hasLocalData = Array.from(activityData.values()).some(
+        (d) => d.done || Boolean(d.note?.trim())
+      );
+      const existingTarget = await getDailyLog(user.id, todayStr);
+      const hasSavedData = Boolean(
+        existingTarget.log &&
+          (existingTarget.items.length > 0 ||
+            existingTarget.log.reflection ||
+            existingTarget.log.mood != null ||
+            existingTarget.log.energy != null)
+      );
+
+      if (hasLocalData || hasSavedData) {
+        const confirmed = window.confirm(
+          `Data already exists for ${format(date, 'MMMM d, yyyy')}. Replace it with yesterday's check-in?`
+        );
+        if (!confirmed) return;
+      }
+
       await copyDailyLog(user.id, yesterdayStr, todayStr);
 
       // Reload the data

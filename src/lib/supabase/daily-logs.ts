@@ -54,61 +54,22 @@ export async function saveDailyLog(
 ): Promise<void> {
     const supabase = createClient();
 
-    // Upsert the daily log
-    const { data: log, error: logError } = await supabase
-        .from('daily_logs')
-        .upsert(
-            {
-                user_id: userId,
-                date,
-                reflection,
-                mood,
-                energy,
-                updated_at: new Date().toISOString(),
-            },
-            { onConflict: 'user_id,date' }
-        )
-        .select()
-        .single();
+    const { data: affectedActivityIds, error } = await supabase.rpc('save_daily_log', {
+        p_date: date,
+        p_items: items,
+        p_reflection: reflection ?? null,
+        p_mood: mood ?? null,
+        p_energy: energy ?? null,
+    });
 
-    if (logError) {
-        console.error('Error upserting daily log:', logError);
-        throw logError;
+    if (error) {
+        console.error('Error saving daily log:', error);
+        throw error;
     }
 
-    // Delete existing items for this log
-    const { error: deleteError } = await supabase
-        .from('daily_log_items')
-        .delete()
-        .eq('daily_log_id', log.id);
-
-    if (deleteError) {
-        console.error('Error deleting old daily log items:', deleteError);
-        throw deleteError;
-    }
-
-    // Insert new items
-    if (items.length > 0) {
-        const itemsToInsert = items.map((item) => ({
-            user_id: userId,
-            daily_log_id: log.id,
-            ...item,
-        }));
-
-        const { error: insertError } = await supabase
-            .from('daily_log_items')
-            .insert(itemsToInsert);
-
-        if (insertError) {
-            console.error('Error inserting daily log items:', insertError);
-            throw insertError;
-        }
-
-        // Sync affected goals
-        const affectedActivityIds = Array.from(new Set(items.map(item => item.activity_id)));
-        for (const activityId of affectedActivityIds) {
-            await goalsService.syncConnectedGoals(userId, { type: 'activity', id: activityId });
-        }
+    const idsToSync = Array.isArray(affectedActivityIds) ? (affectedActivityIds as string[]) : [];
+    for (const activityId of idsToSync) {
+        await goalsService.syncConnectedGoals(userId, { type: 'activity', id: activityId });
     }
 }
 

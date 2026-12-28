@@ -531,3 +531,103 @@ $$;
 GRANT EXECUTE ON FUNCTION public.create_transaction(TEXT, NUMERIC, TEXT, TEXT, UUID, UUID, DATE, TEXT[], UUID, JSONB) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.update_transaction(UUID, TEXT, NUMERIC, TEXT, TEXT, UUID, UUID, DATE, TEXT[], UUID, JSONB) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.delete_transaction(UUID) TO authenticated;
+
+-- ============================================================================
+-- 2. Atomic Check-in Save (Daily Log + Items + Affected Activity IDs)
+-- ============================================================================
+
+CREATE OR REPLACE FUNCTION public.save_daily_log(
+  p_date DATE,
+  p_items JSONB DEFAULT '[]'::jsonb,
+  p_reflection TEXT DEFAULT NULL,
+  p_mood INTEGER DEFAULT NULL,
+  p_energy INTEGER DEFAULT NULL
+)
+RETURNS UUID[]
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = public
+AS $$
+DECLARE
+  v_user_id UUID := auth.uid();
+  v_log_id UUID;
+  v_old_activity_ids UUID[];
+  v_new_activity_ids UUID[];
+  v_affected_activity_ids UUID[];
+BEGIN
+  IF v_user_id IS NULL THEN
+    RAISE EXCEPTION 'Not authenticated';
+  END IF;
+
+  IF p_date IS NULL THEN
+    RAISE EXCEPTION 'Date is required';
+  END IF;
+
+  INSERT INTO public.daily_logs (
+    user_id,
+    date,
+    reflection,
+    mood,
+    energy,
+    updated_at
+  ) VALUES (
+    v_user_id,
+    p_date,
+    p_reflection,
+    p_mood,
+    p_energy,
+    NOW()
+  )
+  ON CONFLICT (user_id, date) DO UPDATE
+  SET reflection = COALESCE(p_reflection, daily_logs.reflection),
+      mood = COALESCE(p_mood, daily_logs.mood),
+      energy = COALESCE(p_energy, daily_logs.energy),
+      updated_at = NOW()
+  RETURNING id INTO v_log_id;
+
+  SELECT COALESCE(ARRAY_AGG(DISTINCT activity_id), ARRAY[]::UUID[])
+  INTO v_old_activity_ids
+  FROM public.daily_log_items
+  WHERE daily_log_id = v_log_id AND user_id = v_user_id;
+
+  DELETE FROM public.daily_log_items
+  WHERE daily_log_id = v_log_id AND user_id = v_user_id;
+
+  IF p_items IS NOT NULL AND jsonb_typeof(p_items) = 'array' AND jsonb_array_length(p_items) > 0 THEN
+    INSERT INTO public.daily_log_items (
+      user_id,
+      daily_log_id,
+      activity_id,
+      status,
+      duration_minutes,
+      value,
+      note,
+      metadata
+    )
+    SELECT
+      v_user_id,
+      v_log_id,
+      (item->>'activity_id')::UUID,
+      item->>'status',
+      NULLIF(item->>'duration_minutes', '')::INTEGER,
+      NULLIF(item->>'value', '')::NUMERIC,
+      item->>'note',
+      COALESCE(item->'metadata', '{}'::jsonb)
+    FROM jsonb_array_elements(p_items) AS item;
+
+    SELECT COALESCE(ARRAY_AGG(DISTINCT (item->>'activity_id')::UUID), ARRAY[]::UUID[])
+    INTO v_new_activity_ids
+    FROM jsonb_array_elements(p_items) AS item;
+  ELSE
+    v_new_activity_ids := ARRAY[]::UUID[];
+  END IF;
+
+  SELECT COALESCE(ARRAY_AGG(DISTINCT id), ARRAY[]::UUID[])
+  INTO v_affected_activity_ids
+  FROM unnest(v_old_activity_ids || v_new_activity_ids) AS id;
+
+  RETURN COALESCE(v_affected_activity_ids, ARRAY[]::UUID[]);
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.save_daily_log(DATE, JSONB, TEXT, INTEGER, INTEGER) TO authenticated;
