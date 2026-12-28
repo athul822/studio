@@ -125,176 +125,58 @@ export async function getTransactions(userId: string, limit = 50): Promise<Trans
 }
 
 export async function addTransaction(
-    userId: string,
+    _userId: string,
     transaction: Omit<Transaction, 'id' | 'user_id' | 'created_at' | 'updated_at'>
 ) {
     const supabase = createClient();
-
-    const { data, error } = await supabase
-        .from('transactions')
-        .insert([{ ...transaction, user_id: userId }])
-        .select()
-        .single();
+    const { data, error } = await supabase.rpc('create_transaction', {
+        p_type: transaction.type,
+        p_amount: transaction.amount,
+        p_category: transaction.category ?? null,
+        p_description: transaction.description ?? null,
+        p_source_id: transaction.source_id || null,
+        p_destination_id: transaction.destination_id || null,
+        p_transaction_date: transaction.transaction_date,
+        p_tags: transaction.tags ?? null,
+        p_recurring_payment_id: transaction.recurring_payment_id || null,
+        p_metadata: transaction.metadata ?? {},
+    });
 
     if (error) throw error;
-
-    await applyTransactionEffect(userId, data as Transaction);
-
     return data as Transaction;
 }
 
 export async function updateTransaction(
-    userId: string,
+    _userId: string,
     transactionId: string,
     updates: Partial<Omit<Transaction, 'id' | 'user_id' | 'created_at' | 'updated_at'>>
 ) {
     const supabase = createClient();
+    const { data, error } = await supabase.rpc('update_transaction', {
+        p_transaction_id: transactionId,
+        p_type: updates.type,
+        p_amount: updates.amount,
+        p_category: updates.category ?? null,
+        p_description: updates.description ?? null,
+        p_source_id: updates.source_id || null,
+        p_destination_id: updates.destination_id || null,
+        p_transaction_date: updates.transaction_date ?? null,
+        p_tags: updates.tags ?? null,
+        p_recurring_payment_id: updates.recurring_payment_id || null,
+        p_metadata: updates.metadata ?? null,
+    });
 
-    const { data: oldTx, error: fetchError } = await supabase
-        .from('transactions')
-        .select('*')
-        .eq('id', transactionId)
-        .eq('user_id', userId)
-        .single();
-
-    if (fetchError || !oldTx) throw fetchError || new Error('Transaction not found');
-
-    await revertTransactionEffect(userId, oldTx as Transaction);
-
-    const { data: newTx, error: updateError } = await supabase
-        .from('transactions')
-        .update(updates)
-        .eq('id', transactionId)
-        .eq('user_id', userId)
-        .select()
-        .single();
-
-    if (updateError) {
-        await applyTransactionEffect(userId, oldTx as Transaction);
-        throw updateError;
-    }
-
-    await applyTransactionEffect(userId, newTx as Transaction);
-
-    return newTx as Transaction;
+    if (error) throw error;
+    return data as Transaction;
 }
 
-export async function deleteTransaction(userId: string, transactionId: string) {
+export async function deleteTransaction(_userId: string, transactionId: string) {
     const supabase = createClient();
+    const { error } = await supabase.rpc('delete_transaction', {
+        p_transaction_id: transactionId,
+    });
 
-    const { data: tx, error: fetchError } = await supabase
-        .from('transactions')
-        .select('*')
-        .eq('id', transactionId)
-        .eq('user_id', userId)
-        .single();
-
-    if (fetchError || !tx) throw fetchError || new Error('Transaction not found');
-
-    await revertTransactionEffect(userId, tx as Transaction);
-
-    const { error: deleteError } = await supabase
-        .from('transactions')
-        .delete()
-        .eq('id', transactionId)
-        .eq('user_id', userId);
-
-    if (deleteError) {
-        await applyTransactionEffect(userId, tx as Transaction);
-        throw deleteError;
-    }
-}
-
-async function applyTransactionEffect(userId: string, tx: Transaction) {
-    if (tx.type === 'expense' && tx.source_id) {
-        await updateSourceBalance(userId, tx.source_id, -tx.amount);
-    } else if (tx.type === 'income' && tx.source_id) {
-        await updateSourceBalance(userId, tx.source_id, tx.amount);
-    } else if (tx.type === 'transfer' && tx.source_id && tx.destination_id) {
-        await updateSourceBalance(userId, tx.source_id, -tx.amount);
-        await updateSourceBalance(userId, tx.destination_id, tx.amount);
-    }
-
-    // Handle Linked Debt Effect
-    const linkedDebtId = tx.metadata?.linked_debt_id;
-    if (linkedDebtId) {
-        const supabase = createClient();
-        const { data: debt } = await supabase
-            .from('debts')
-            .select('current_balance, status')
-            .eq('id', linkedDebtId)
-            .eq('user_id', userId)
-            .single();
-
-        if (debt) {
-            const newDebtBalance = Math.max(0, Number(debt.current_balance) - tx.amount);
-            await supabase
-                .from('debts')
-                .update({
-                    current_balance: newDebtBalance,
-                    status: newDebtBalance <= 0 ? 'settled' : debt.status,
-                    updated_at: new Date().toISOString()
-                })
-                .eq('id', linkedDebtId)
-                .eq('user_id', userId);
-        }
-    }
-}
-
-async function revertTransactionEffect(userId: string, tx: Transaction) {
-    if (tx.type === 'expense' && tx.source_id) {
-        await updateSourceBalance(userId, tx.source_id, tx.amount);
-    } else if (tx.type === 'income' && tx.source_id) {
-        await updateSourceBalance(userId, tx.source_id, -tx.amount);
-    } else if (tx.type === 'transfer' && tx.source_id && tx.destination_id) {
-        await updateSourceBalance(userId, tx.source_id, tx.amount);
-        await updateSourceBalance(userId, tx.destination_id, -tx.amount);
-    }
-
-    // Handle Linked Debt Reversal
-    const linkedDebtId = tx.metadata?.linked_debt_id;
-    if (linkedDebtId) {
-        const supabase = createClient();
-        const { data: debt } = await supabase
-            .from('debts')
-            .select('current_balance, status')
-            .eq('id', linkedDebtId)
-            .eq('user_id', userId)
-            .single();
-
-        if (debt) {
-            const restoredBalance = Number(debt.current_balance) + tx.amount;
-            await supabase
-                .from('debts')
-                .update({
-                    current_balance: restoredBalance,
-                    status: restoredBalance > 0 ? 'active' : 'settled',
-                    updated_at: new Date().toISOString()
-                })
-                .eq('id', linkedDebtId)
-                .eq('user_id', userId);
-        }
-    }
-}
-
-async function updateSourceBalance(userId: string, sourceId: string, delta: number) {
-    const supabase = createClient();
-
-    const { data: source } = await supabase
-        .from('money_sources')
-        .select('current_balance')
-        .eq('id', sourceId)
-        .eq('user_id', userId)
-        .single();
-
-    if (source) {
-        const newBalance = Number(source.current_balance) + delta;
-        await supabase
-            .from('money_sources')
-            .update({ current_balance: newBalance })
-            .eq('id', sourceId)
-            .eq('user_id', userId);
-    }
+    if (error) throw error;
 }
 
 // Recurring Payments
