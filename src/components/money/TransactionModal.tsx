@@ -28,8 +28,8 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import { Transaction, MoneySource, DebtType, Debt } from "@/lib/types";
-import { addTransaction, updateTransaction, deleteTransaction, addDebt, getDebts, getUsedCategories } from "@/lib/supabase/money";
+import { Transaction, MoneySource, Debt } from "@/lib/types";
+import { addTransaction, updateTransaction, deleteTransaction, getDebts, getUsedCategories } from "@/lib/supabase/money";
 import { useToast } from "@/hooks/use-toast";
 import { Trash2, QrCode, Smartphone, X, Plus, Tags } from "lucide-react";
 import { QRScannerModal } from "./QRScannerModal";
@@ -123,6 +123,8 @@ export function TransactionModal({
             source_id: initialData.source_id || undefined,
             destination_id: initialData.destination_id || undefined,
             tags: initialData.tags?.join(', ') || "",
+            upi_vpa: (initialData.metadata as any)?.upi_vpa || "",
+            upi_name: (initialData.metadata as any)?.upi_name || "",
             is_debt: (initialData.metadata as any)?.is_debt || false,
             debt_person_name: (initialData.metadata as any)?.debt_person_name || "",
             linked_debt_id: (initialData.metadata as any)?.linked_debt_id || "",
@@ -190,37 +192,17 @@ export function TransactionModal({
                     upi_name: data.upi_name,
                     is_debt: data.is_debt,
                     debt_person_name: data.debt_person_name,
-                    linked_debt_id: data.linked_debt_id
+                    linked_debt_id: data.linked_debt_id && data.linked_debt_id !== 'none' ? data.linked_debt_id : undefined,
+                    created_debt_id: (initialData?.metadata as any)?.created_debt_id,
                 }
             };
 
-            let transactionId: string | undefined;
-
             if (initialData) {
-                const updatedTx = await updateTransaction(userId, initialData.id, txData);
-                transactionId = updatedTx.id;
+                await updateTransaction(userId, initialData.id, txData);
                 toast({ title: "Transaction updated" });
             } else {
-                const newTx = await addTransaction(userId, txData);
-                transactionId = newTx.id;
+                await addTransaction(userId, txData);
                 toast({ title: "Transaction added" });
-            }
-
-            // Handle Debt Creation
-            if (data.is_debt && data.debt_person_name && transactionId) {
-                const debtType: DebtType = data.type === 'expense' ? 'owed_to_me' : 'owed_by_me';
-                await addDebt(userId, {
-                    name: data.debt_person_name,
-                    type: debtType,
-                    description: `Created from transaction: ${data.description || data.category}`,
-                    principal_amount: data.amount,
-                    current_balance: data.amount,
-                    interest_rate: 0,
-                    interest_type: 'none',
-                    start_date: data.transaction_date,
-                    status: 'active',
-                    related_source_id: data.source_id
-                });
             }
 
             form.reset();

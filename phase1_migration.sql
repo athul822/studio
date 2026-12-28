@@ -31,6 +31,8 @@ DECLARE
   v_debt_status TEXT;
   v_applied_debt NUMERIC := 0;
   v_new_debt_balance NUMERIC;
+  v_created_debt_id UUID;
+  v_debt_person_name TEXT;
   v_lock_first UUID;
   v_lock_second UUID;
   v_tx public.transactions;
@@ -134,6 +136,41 @@ BEGIN
     v_metadata := v_metadata - 'linked_debt_id' - 'applied_debt_amount';
   END IF;
 
+  -- Create debt once inside the same transaction if is_debt is enabled
+  v_debt_person_name := NULLIF(BTRIM(COALESCE(v_metadata->>'debt_person_name', '')), '');
+  IF COALESCE((v_metadata->>'is_debt')::BOOLEAN, FALSE)
+     AND v_debt_person_name IS NOT NULL
+     AND p_type IN ('expense', 'income') THEN
+    INSERT INTO public.debts (
+      user_id,
+      name,
+      type,
+      description,
+      principal_amount,
+      current_balance,
+      interest_rate,
+      interest_type,
+      start_date,
+      status,
+      related_source_id
+    ) VALUES (
+      v_user_id,
+      v_debt_person_name,
+      CASE WHEN p_type = 'expense' THEN 'owed_to_me' ELSE 'owed_by_me' END,
+      'Created from transaction: ' || COALESCE(NULLIF(BTRIM(COALESCE(p_description, '')), ''), p_category, ''),
+      p_amount,
+      p_amount,
+      0,
+      'none',
+      COALESCE(p_transaction_date, CURRENT_DATE),
+      'active',
+      p_source_id
+    )
+    RETURNING id INTO v_created_debt_id;
+
+    v_metadata := jsonb_set(v_metadata, '{created_debt_id}', to_jsonb(v_created_debt_id::TEXT));
+  END IF;
+
   INSERT INTO public.transactions (
     user_id,
     type,
@@ -198,6 +235,11 @@ DECLARE
   v_restored_balance NUMERIC;
   v_applied_debt NUMERIC := 0;
   v_new_debt_balance NUMERIC;
+  v_created_debt_text TEXT;
+  v_created_debt_id UUID;
+  v_old_principal NUMERIC;
+  v_repaid_amount NUMERIC;
+  v_debt_person_name TEXT;
 BEGIN
   IF v_user_id IS NULL THEN
     RAISE EXCEPTION 'Not authenticated';
@@ -345,6 +387,41 @@ BEGIN
     v_metadata := jsonb_set(v_metadata, '{applied_debt_amount}', to_jsonb(v_applied_debt));
   ELSE
     v_metadata := v_metadata - 'linked_debt_id';
+  END IF;
+
+  -- Update previously created debt if created_debt_id exists; never create a new debt on edit
+  v_created_debt_text := NULLIF(BTRIM(COALESCE(v_old_tx.metadata->>'created_debt_id', '')), '');
+  IF v_created_debt_text IS NOT NULL THEN
+    v_created_debt_id := v_created_debt_text::UUID;
+    v_metadata := jsonb_set(v_metadata, '{created_debt_id}', to_jsonb(v_created_debt_id::TEXT));
+    v_debt_person_name := NULLIF(BTRIM(COALESCE(v_metadata->>'debt_person_name', '')), '');
+
+    SELECT principal_amount, current_balance
+    INTO v_old_principal, v_debt_balance
+    FROM public.debts
+    WHERE id = v_created_debt_id AND user_id = v_user_id
+    FOR UPDATE;
+
+    IF FOUND THEN
+      v_repaid_amount := GREATEST(0, v_old_principal - v_debt_balance);
+      v_new_debt_balance := GREATEST(0, p_amount - v_repaid_amount);
+
+      UPDATE public.debts
+      SET name = COALESCE(v_debt_person_name, name),
+          type = CASE
+            WHEN p_type = 'expense' THEN 'owed_to_me'
+            WHEN p_type = 'income' THEN 'owed_by_me'
+            ELSE type
+          END,
+          description = 'Created from transaction: ' || COALESCE(NULLIF(BTRIM(COALESCE(p_description, '')), ''), p_category, ''),
+          principal_amount = p_amount,
+          current_balance = v_new_debt_balance,
+          start_date = COALESCE(p_transaction_date, v_old_tx.transaction_date),
+          status = CASE WHEN v_new_debt_balance <= 0 THEN 'settled' ELSE 'active' END,
+          related_source_id = p_source_id,
+          updated_at = NOW()
+      WHERE id = v_created_debt_id AND user_id = v_user_id;
+    END IF;
   END IF;
 
   UPDATE public.transactions
