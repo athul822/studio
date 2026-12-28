@@ -16,6 +16,7 @@ export const mockGoals: Goal[] = [
     target_value: 100,
     current_value: 45,
     status: 'active',
+    connection_type: 'manual',
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
   },
@@ -29,6 +30,7 @@ export const mockGoals: Goal[] = [
     target_value: 24,
     current_value: 14,
     status: 'active',
+    connection_type: 'book_count',
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
   },
@@ -42,6 +44,7 @@ export const mockGoals: Goal[] = [
     target_value: 36,
     current_value: 10,
     status: 'active',
+    connection_type: 'activity',
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
   }

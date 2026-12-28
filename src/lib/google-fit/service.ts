@@ -86,9 +86,9 @@ export const fitnessService = {
                     { dataTypeName: 'com.google.distance.delta', dataSourceId: 'derived:com.google.distance.delta:com.google.android.gms:merge_distance_delta' },
                     { dataTypeName: 'com.google.heart_minutes', dataSourceId: 'derived:com.google.heart_minutes:com.google.android.gms:merge_heart_minutes' },
                 ],
-                bucketByTime: { durationMillis: 86400000 }, // Daily buckets
-                startTimeMillis: startTime,
-                endTimeMillis: endTime,
+                bucketByTime: { durationMillis: '86400000' }, // Daily buckets
+                startTimeMillis: String(startTime),
+                endTimeMillis: String(endTime),
             },
         });
 
