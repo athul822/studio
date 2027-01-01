@@ -6,14 +6,13 @@ import {
   Home,
   CheckSquare,
   Target,
-  BarChart2,
   Settings,
   Landmark,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const navItems = [
-  { href: "/", label: "Dashboard", icon: Home },
+  { href: "/", label: "Home", icon: Home },
   { href: "/money", label: "Money", icon: Landmark },
   { href: "/check-in", label: "Check-in", icon: CheckSquare },
   { href: "/goals", label: "Goals", icon: Target },
@@ -24,21 +23,34 @@ export function BottomNav() {
   const pathname = usePathname();
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-10 border-t bg-background/80 backdrop-blur-sm md:hidden">
-      <div className="flex h-16 justify-around">
+    <nav
+      aria-label="Primary navigation"
+      className="fixed bottom-0 left-0 right-0 z-40 border-t border-border/80 bg-card/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)]"
+    >
+      <div className="mx-auto flex h-16 max-w-md items-center justify-around px-1">
         {navItems.map(({ href, label, icon: Icon }) => {
-          const isActive = pathname === href;
+          const isActive =
+            href === "/" ? pathname === "/" : pathname.startsWith(href);
           return (
             <Link
-              key={label}
+              key={href}
               href={href}
               className={cn(
-                "flex flex-1 flex-col items-center justify-center gap-1 text-xs text-muted-foreground transition-colors",
-                isActive ? "text-primary" : "hover:text-primary"
+                "flex min-h-[48px] min-w-[56px] flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1 text-[11px] font-medium transition-colors active:scale-95",
+                isActive
+                  ? "text-primary"
+                  : "text-muted-foreground hover:text-foreground"
               )}
             >
-              <Icon className="h-5 w-5" />
-              <span>{label}</span>
+              <span
+                className={cn(
+                  "flex h-7 w-12 items-center justify-center rounded-full transition-colors",
+                  isActive && "bg-primary/12"
+                )}
+              >
+                <Icon className={cn("h-5 w-5", isActive && "stroke-[2.25]")} />
+              </span>
+              <span className={cn(isActive && "font-semibold")}>{label}</span>
             </Link>
           );
         })}

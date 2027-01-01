@@ -1,152 +1,237 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Activity, Flame, Footprints, MapPin, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip } from "recharts";
+import { Bar, BarChart, ResponsiveContainer, XAxis, Tooltip } from "recharts";
 import { format, subDays } from "date-fns";
 import { formatLocalDate, parseLocalDate } from "@/lib/utils/date";
+import { GoogleFitConnect } from "./GoogleFitConnect";
 
 type FitnessData = {
-    date: string;
-    step_count: number;
-    calories_burned: number;
-    distance_meters: number;
-    heart_points: number;
+  date: string;
+  step_count: number;
+  calories_burned: number;
+  distance_meters: number;
+  heart_points: number;
 };
 
 export default function FitnessDashboard() {
-    const [data, setData] = useState<FitnessData[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [syncing, setSyncing] = useState(false);
+  const [data, setData] = useState<FitnessData[]>([]);
+  const [isConnected, setIsConnected] = useState<boolean | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [syncing, setSyncing] = useState(false);
+
+  const fetchData = useCallback(async () => {
     const supabase = createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return;
 
-    useEffect(() => {
-        fetchData();
-    }, []);
+    const { data: tokenData } = await supabase
+      .from("google_fit_tokens")
+      .select("user_id")
+      .eq("user_id", user.id)
+      .single();
 
-    const fetchData = async () => {
-        const { data: { user } } = await supabase.auth.getUser();
-        if (!user) return;
+    setIsConnected(!!tokenData);
 
-        const { data: fitnessData } = await supabase
-            .from('fitness_data')
-            .select('*')
-            .eq('user_id', user.id)
-            .order('date', { ascending: true })
-            .gte('date', formatLocalDate(subDays(new Date(), 6)))
-            .limit(7);
+    const { data: fitnessData } = await supabase
+      .from("fitness_data")
+      .select("*")
+      .eq("user_id", user.id)
+      .order("date", { ascending: true })
+      .gte("date", formatLocalDate(subDays(new Date(), 6)))
+      .limit(7);
 
-        if (fitnessData) {
-            setData(fitnessData);
-        }
-        setLoading(false);
-    };
+    if (fitnessData) {
+      setData(fitnessData);
+    }
+    setLoading(false);
+  }, []);
 
-    const handleSync = async () => {
-        setSyncing(true);
-        try {
-            await fetch('/api/cron/sync-fitness'); // We'll create this or just call the service logic via an API
-            await fetchData();
-        } catch (error) {
-            console.error("Sync failed", error);
-        } finally {
-            setSyncing(false);
-        }
-    };
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
 
-    if (loading) return <div className="p-8 text-center text-slate-500">Loading fitness data...</div>;
+  const handleSync = async () => {
+    setSyncing(true);
+    try {
+      await fetch("/api/cron/sync-fitness");
+      await fetchData();
+    } catch (error) {
+      console.error("Sync failed", error);
+    } finally {
+      setSyncing(false);
+    }
+  };
 
-    const today = data[data.length - 1] || { step_count: 0, calories_burned: 0, distance_meters: 0, heart_points: 0 };
-
+  if (loading) {
     return (
-        <div className="space-y-6">
-            <div className="flex items-center justify-between">
-                <div>
-                    <h2 className="text-2xl font-bold tracking-tight">Fitness</h2>
-                    <p className="text-slate-500 text-sm">Your activity from Google Fit</p>
-                </div>
-                <Button variant="outline" size="sm" onClick={handleSync} disabled={syncing}>
-                    <RefreshCw className={`h-4 w-4 mr-2 ${syncing ? 'animate-spin' : ''}`} />
-                    {syncing ? 'Syncing...' : 'Sync Now'}
-                </Button>
-            </div>
-
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <Card className="border-none shadow-sm bg-indigo-50/50">
-                    <CardHeader className="pb-2">
-                        <CardTitle className="text-xs font-medium text-slate-500 uppercase flex items-center gap-2">
-                            <Footprints className="h-4 w-4 text-indigo-500" /> Steps
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-black text-indigo-900">{today.step_count.toLocaleString()}</div>
-                        <p className="text-[10px] text-indigo-600/70 font-semibold mt-1">TODAY</p>
-                    </CardContent>
-                </Card>
-
-                <Card className="border-none shadow-sm bg-orange-50/50">
-                    <CardHeader className="pb-2">
-                        <CardTitle className="text-xs font-medium text-slate-500 uppercase flex items-center gap-2">
-                            <Flame className="h-4 w-4 text-orange-500" /> Calories
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-black text-orange-900">{Math.round(today.calories_burned)}</div>
-                        <p className="text-[10px] text-orange-600/70 font-semibold mt-1">KCAL</p>
-                    </CardContent>
-                </Card>
-
-                <Card className="border-none shadow-sm bg-emerald-50/50">
-                    <CardHeader className="pb-2">
-                        <CardTitle className="text-xs font-medium text-slate-500 uppercase flex items-center gap-2">
-                            <MapPin className="h-4 w-4 text-emerald-500" /> Distance
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-black text-emerald-900">{(today.distance_meters / 1000).toFixed(2)}</div>
-                        <p className="text-[10px] text-emerald-600/70 font-semibold mt-1">KM</p>
-                    </CardContent>
-                </Card>
-
-                <Card className="border-none shadow-sm bg-rose-50/50">
-                    <CardHeader className="pb-2">
-                        <CardTitle className="text-xs font-medium text-slate-500 uppercase flex items-center gap-2">
-                            <Activity className="h-4 w-4 text-rose-500" /> Heart Pts
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-black text-rose-900">{Math.round(today.heart_points)}</div>
-                        <p className="text-[10px] text-rose-600/70 font-semibold mt-1">PTS</p>
-                    </CardContent>
-                </Card>
-            </div>
-
-            <Card className="border-none shadow-sm">
-                <CardHeader>
-                    <CardTitle className="text-base font-bold">Steps History</CardTitle>
-                </CardHeader>
-                <CardContent className="h-[200px]">
-                    <ResponsiveContainer width="100%" height="100%">
-                        <BarChart data={data}>
-                            <XAxis
-                                dataKey="date"
-                                fontSize={10}
-                                tickLine={false}
-                                axisLine={false}
-                                tickFormatter={(value) => format(parseLocalDate(value), 'EEE')}
-                            />
-                            <Tooltip
-                                contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
-                                cursor={{ fill: 'rgba(0,0,0,0.05)' }}
-                            />
-                            <Bar dataKey="step_count" fill="#6366f1" radius={[4, 4, 0, 0]} />
-                        </BarChart>
-                    </ResponsiveContainer>
-                </CardContent>
-            </Card>
-        </div>
+      <div className="py-12 text-center text-sm text-muted-foreground">
+        Loading fitness data...
+      </div>
     );
+  }
+
+  const todayStr = formatLocalDate();
+  const today = data.find((d) => d.date === todayStr) || {
+    step_count: 0,
+    calories_burned: 0,
+    distance_meters: 0,
+    heart_points: 0,
+  };
+
+  return (
+    <div className="space-y-4">
+      <GoogleFitConnect />
+
+      {!isConnected ? (
+        <Card className="border-border/80 bg-card shadow-sm">
+          <CardContent className="py-10 text-center space-y-2">
+            <Activity className="mx-auto h-10 w-10 text-muted-foreground/40" />
+            <p className="text-sm font-medium text-foreground">
+              Google Fit is not connected
+            </p>
+            <p className="text-xs text-muted-foreground max-w-[260px] mx-auto">
+              Connect your Google Fit account above to sync real steps, calories,
+              distance, and heart points.
+            </p>
+          </CardContent>
+        </Card>
+      ) : (
+        <>
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-medium text-muted-foreground">
+              Today&apos;s activity
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-9 rounded-xl"
+              onClick={handleSync}
+              disabled={syncing}
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 mr-1.5 ${syncing ? "animate-spin" : ""}`}
+              />
+              {syncing ? "Syncing..." : "Sync Now"}
+            </Button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <Card className="border-border/80 bg-card shadow-sm">
+              <CardHeader className="p-3.5 pb-1">
+                <CardTitle className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
+                  <Footprints className="h-3.5 w-3.5 text-primary" />
+                  Steps
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-3.5 pt-0">
+                <div className="text-2xl font-bold text-foreground tabular-nums">
+                  {today.step_count.toLocaleString()}
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="border-border/80 bg-card shadow-sm">
+              <CardHeader className="p-3.5 pb-1">
+                <CardTitle className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
+                  <Flame className="h-3.5 w-3.5 text-amber-500" />
+                  Calories
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-3.5 pt-0">
+                <div className="text-2xl font-bold text-foreground tabular-nums">
+                  {Math.round(today.calories_burned)}
+                  <span className="ml-1 text-xs font-normal text-muted-foreground">
+                    kcal
+                  </span>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="border-border/80 bg-card shadow-sm">
+              <CardHeader className="p-3.5 pb-1">
+                <CardTitle className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
+                  <MapPin className="h-3.5 w-3.5 text-emerald-500" />
+                  Distance
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-3.5 pt-0">
+                <div className="text-2xl font-bold text-foreground tabular-nums">
+                  {(today.distance_meters / 1000).toFixed(2)}
+                  <span className="ml-1 text-xs font-normal text-muted-foreground">
+                    km
+                  </span>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="border-border/80 bg-card shadow-sm">
+              <CardHeader className="p-3.5 pb-1">
+                <CardTitle className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
+                  <Activity className="h-3.5 w-3.5 text-rose-500" />
+                  Heart Pts
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-3.5 pt-0">
+                <div className="text-2xl font-bold text-foreground tabular-nums">
+                  {Math.round(today.heart_points)}
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          <Card className="border-border/80 bg-card shadow-sm">
+            <CardHeader className="p-3.5 pb-2">
+              <CardTitle className="text-sm font-semibold">
+                7-Day Steps History
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="p-3.5 pt-0">
+              {data.length === 0 ? (
+                <div className="py-8 text-center text-xs text-muted-foreground">
+                  No synced fitness records for the past 7 days yet.
+                </div>
+              ) : (
+                <div className="h-[190px] w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={data}>
+                      <XAxis
+                        dataKey="date"
+                        fontSize={11}
+                        tickLine={false}
+                        axisLine={false}
+                        tickFormatter={(value) =>
+                          format(parseLocalDate(value), "EEE")
+                        }
+                      />
+                      <Tooltip
+                        contentStyle={{
+                          borderRadius: "8px",
+                          border: "1px solid hsl(var(--border))",
+                          backgroundColor: "hsl(var(--card))",
+                          color: "hsl(var(--foreground))",
+                          fontSize: "12px",
+                        }}
+                      />
+                      <Bar
+                        dataKey="step_count"
+                        fill="hsl(var(--primary))"
+                        radius={[4, 4, 0, 0]}
+                      />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </>
+      )}
+    </div>
+  );
 }

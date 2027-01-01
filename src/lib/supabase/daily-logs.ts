@@ -109,3 +109,25 @@ export async function getRecentLogs(userId: string, limit: number = 5): Promise<
 
     return data as DailyLog[];
 }
+
+export async function getDailyLogsWithItems(
+    userId: string,
+    startDate: string,
+    endDate: string
+): Promise<DailyLog[]> {
+    const supabase = createClient();
+    const { data, error } = await supabase
+        .from('daily_logs')
+        .select('*, items:daily_log_items(*)')
+        .eq('user_id', userId)
+        .gte('date', startDate)
+        .lte('date', endDate)
+        .order('date', { ascending: true });
+
+    if (error) {
+        console.error('Error fetching daily logs with items:', error);
+        return [];
+    }
+
+    return (data || []) as DailyLog[];
+}

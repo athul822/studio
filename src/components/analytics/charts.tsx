@@ -1,143 +1,149 @@
-"use client"
+"use client";
 
-import { Bar, BarChart, Line, LineChart, XAxis, YAxis } from "recharts"
-import { parseLocalDate } from "@/lib/utils/date"
-
+import { Bar, BarChart, Line, LineChart, XAxis, YAxis } from "recharts";
+import { parseLocalDate } from "@/lib/utils/date";
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card"
+} from "@/components/ui/card";
 import {
   ChartConfig,
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent,
-} from "@/components/ui/chart"
+} from "@/components/ui/chart";
 
-const weeklyActivityData = [
-  { day: "Mon", completed: 18, total: 24 },
-  { day: "Tue", completed: 20, total: 24 },
-  { day: "Wed", completed: 22, total: 24 },
-  { day: "Thu", completed: 15, total: 24 },
-  { day: "Fri", completed: 23, total: 24 },
-  { day: "Sat", completed: 18, total: 24 },
-  { day: "Sun", completed: 19, total: 24 },
-]
+export type WeeklyActivityPoint = {
+  date: string;
+  day: string;
+  completed: number;
+  total: number;
+};
 
 const weeklyActivityChartConfig = {
   completed: {
     label: "Completed",
     color: "hsl(var(--primary))",
   },
-} satisfies ChartConfig
+} satisfies ChartConfig;
 
-export function WeeklyActivityChart() {
+export function WeeklyActivityChart({
+  data,
+}: {
+  data: WeeklyActivityPoint[];
+}) {
+  const hasAny = data.some((d) => d.completed > 0);
+
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Weekly Activity</CardTitle>
-        <CardDescription>Completion rate for the last 7 days</CardDescription>
+    <Card className="border-border/80 bg-card shadow-sm">
+      <CardHeader className="p-3.5 pb-2">
+        <CardTitle className="text-sm font-semibold">Weekly Activity</CardTitle>
+        <CardDescription className="text-xs">
+          Completed check-ins over the last 7 days
+        </CardDescription>
       </CardHeader>
-      <CardContent>
-        <ChartContainer config={weeklyActivityChartConfig}>
-          <BarChart accessibilityLayer data={weeklyActivityData}>
-            <XAxis
-              dataKey="day"
-              tickLine={false}
-              tickMargin={10}
-              axisLine={false}
-              tickFormatter={(value) => value.slice(0, 3)}
-            />
-            <YAxis dataKey="total" hide/>
-            <ChartTooltip
-              cursor={false}
-              content={<ChartTooltipContent indicator="dot" />}
-            />
-            <Bar dataKey="completed" fill="var(--color-completed)" radius={8} />
-          </BarChart>
-        </ChartContainer>
+      <CardContent className="p-3.5 pt-0">
+        {!hasAny ? (
+          <div className="py-8 text-center text-xs text-muted-foreground">
+            No check-ins recorded in the last 7 days.
+          </div>
+        ) : (
+          <ChartContainer
+            config={weeklyActivityChartConfig}
+            className="h-[190px] w-full"
+          >
+            <BarChart accessibilityLayer data={data}>
+              <XAxis
+                dataKey="day"
+                tickLine={false}
+                tickMargin={8}
+                axisLine={false}
+                fontSize={11}
+              />
+              <YAxis hide allowDecimals={false} />
+              <ChartTooltip
+                cursor={false}
+                content={<ChartTooltipContent indicator="dot" />}
+              />
+              <Bar
+                dataKey="completed"
+                fill="var(--color-completed)"
+                radius={6}
+              />
+            </BarChart>
+          </ChartContainer>
+        )}
       </CardContent>
     </Card>
-  )
+  );
 }
 
-const timeSpentData = [
-  { date: "2024-07-01", exercise: 30, reading: 20, work: 120 },
-  { date: "2024-07-02", exercise: 45, reading: 30, work: 90 },
-  { date: "2024-07-03", exercise: 0, reading: 60, work: 150 },
-  { date: "2024-07-04", exercise: 60, reading: 15, work: 60 },
-  { date: "2024-07-05", exercise: 30, reading: 45, work: 180 },
-  { date: "2024-07-06", exercise: 90, reading: 0, work: 0 },
-  { date: "2024-07-07", exercise: 20, reading: 20, work: 20 },
-]
+export type TimeSpentPoint = {
+  date: string;
+  minutes: number;
+};
 
 const timeSpentChartConfig = {
-  exercise: {
-    label: "Exercise",
-    color: "hsl(var(--chart-1))",
+  minutes: {
+    label: "Minutes",
+    color: "hsl(var(--primary))",
   },
-  reading: {
-    label: "Reading",
-    color: "hsl(var(--chart-2))",
-  },
-  work: {
-    label: "Work",
-    color: "hsl(var(--chart-3))",
-  }
-} satisfies ChartConfig
+} satisfies ChartConfig;
 
-export function TimeSpentChart() {
-    return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Time Spent Trend</CardTitle>
-        <CardDescription>Minutes spent on key activities</CardDescription>
+export function TimeSpentChart({ data }: { data: TimeSpentPoint[] }) {
+  const hasAny = data.some((d) => d.minutes > 0);
+
+  return (
+    <Card className="border-border/80 bg-card shadow-sm">
+      <CardHeader className="p-3.5 pb-2">
+        <CardTitle className="text-sm font-semibold">Time Spent Trend</CardTitle>
+        <CardDescription className="text-xs">
+          Total logged activity minutes per day
+        </CardDescription>
       </CardHeader>
-      <CardContent>
-        <ChartContainer config={timeSpentChartConfig}>
-          <LineChart
-            accessibilityLayer
-            data={timeSpentData}
-            margin={{
-              left: 12,
-              right: 12,
-            }}
+      <CardContent className="p-3.5 pt-0">
+        {!hasAny ? (
+          <div className="py-8 text-center text-xs text-muted-foreground">
+            No timed activities logged in the last 7 days.
+          </div>
+        ) : (
+          <ChartContainer
+            config={timeSpentChartConfig}
+            className="h-[190px] w-full"
           >
-            <XAxis
-              dataKey="date"
-              tickLine={false}
-              axisLine={false}
-              tickMargin={8}
-              tickFormatter={(value) => parseLocalDate(value).toLocaleDateString('en-US', { day: 'numeric', month: 'short'})}
-            />
-            <ChartTooltip cursor={false} content={<ChartTooltipContent />} />
-            <Line
-              dataKey="exercise"
-              type="monotone"
-              stroke="var(--color-exercise)"
-              strokeWidth={2}
-              dot={false}
-            />
-             <Line
-              dataKey="reading"
-              type="monotone"
-              stroke="var(--color-reading)"
-              strokeWidth={2}
-              dot={false}
-            />
-             <Line
-              dataKey="work"
-              type="monotone"
-              stroke="var(--color-work)"
-              strokeWidth={2}
-              dot={false}
-            />
-          </LineChart>
-        </ChartContainer>
+            <LineChart
+              accessibilityLayer
+              data={data}
+              margin={{ left: 8, right: 8, top: 8 }}
+            >
+              <XAxis
+                dataKey="date"
+                tickLine={false}
+                axisLine={false}
+                tickMargin={8}
+                fontSize={11}
+                tickFormatter={(value) =>
+                  parseLocalDate(value).toLocaleDateString("en-US", {
+                    day: "numeric",
+                    month: "short",
+                  })
+                }
+              />
+              <ChartTooltip cursor={false} content={<ChartTooltipContent />} />
+              <Line
+                dataKey="minutes"
+                type="monotone"
+                stroke="var(--color-minutes)"
+                strokeWidth={2}
+                dot={{ r: 3 }}
+              />
+            </LineChart>
+          </ChartContainer>
+        )}
       </CardContent>
     </Card>
-  )
+  );
 }

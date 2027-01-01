@@ -66,6 +66,7 @@ export type TransactionFilters = {
     monthYear?: string; // YYYY-MM
     sourceId?: string | 'all';
     type?: TransactionType | 'all';
+    category?: string | 'all';
     search?: string;
 };
 
@@ -91,8 +92,13 @@ export async function getFilteredTransactions(userId: string, filters: Transacti
         query = query.eq('type', filters.type);
     }
 
-    if (filters.search) {
-        query = query.ilike('description', `%${filters.search}%`);
+    if (filters.category && filters.category !== 'all') {
+        query = query.eq('category', filters.category);
+    }
+
+    if (filters.search && filters.search.trim()) {
+        const term = filters.search.trim();
+        query = query.or(`description.ilike.%${term}%,category.ilike.%${term}%`);
     }
 
     const { data, error } = await query;

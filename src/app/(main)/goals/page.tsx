@@ -126,13 +126,17 @@ export default function GoalsPage() {
   }
 
   return (
-    <div className="p-4 space-y-4 pb-20">
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h1 className="text-2xl font-bold font-headline flex items-center gap-2">
-            <Target className="h-6 w-6 text-primary" />
-            Goals
-          </h1>
+    <div className="p-4 space-y-4">
+      <div className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h1 className="text-xl font-bold tracking-tight text-foreground">
+              Goals
+            </h1>
+            <p className="text-xs text-muted-foreground">
+              Track milestones & yearly targets
+            </p>
+          </div>
           <Dialog
             open={isDialogOpen}
             onOpenChange={(open) => {
@@ -141,12 +145,12 @@ export default function GoalsPage() {
             }}
           >
             <DialogTrigger asChild>
-              <Button size="sm">
-                <PlusCircle className="mr-2 h-4 w-4" />
+              <Button size="sm" className="h-10 rounded-xl px-3 font-medium">
+                <PlusCircle className="mr-1.5 h-4 w-4" />
                 New Goal
               </Button>
             </DialogTrigger>
-            <DialogContent className="sm:max-w-[425px]">
+            <DialogContent className="w-[calc(100vw-2rem)] max-w-[425px] rounded-2xl">
               <DialogHeader>
                 <DialogTitle>
                   {editingGoal ? "Edit Goal" : "Create New Goal"}
@@ -168,15 +172,17 @@ export default function GoalsPage() {
           </Dialog>
         </div>
 
-        <div className="flex items-center bg-muted rounded-lg p-1 w-fit">
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-hide">
           {years.map((year) => (
             <button
               key={year}
+              type="button"
               onClick={() => setSelectedYear(year)}
-              className={`px-3 py-1 text-sm font-medium rounded-md transition-all ${selectedYear === year
-                  ? "bg-background text-foreground shadow-sm"
-                  : "text-muted-foreground hover:text-foreground"
-                }`}
+              className={`min-h-[36px] shrink-0 rounded-full px-3.5 py-1 text-xs font-medium transition-colors ${
+                selectedYear === year
+                  ? "bg-primary text-primary-foreground shadow-sm"
+                  : "border border-border/80 bg-card text-muted-foreground hover:text-foreground"
+              }`}
             >
               {year}
             </button>

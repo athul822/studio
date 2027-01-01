@@ -150,21 +150,50 @@ const ActivitySettings = () => {
 }
 
 const PreferencesSettings = () => {
+    const { toast } = useToast();
+    const [reminderTime, setReminderTime] = useState("20:00");
+    const [weekStart, setWeekStart] = useState("sunday");
+
+    useEffect(() => {
+        const savedTime = localStorage.getItem("lifesync-reminder-time");
+        const savedWeekStart = localStorage.getItem("lifesync-week-start");
+        if (savedTime) setReminderTime(savedTime);
+        if (savedWeekStart) setWeekStart(savedWeekStart);
+    }, []);
+
+    const handleTimeChange = (val: string) => {
+        setReminderTime(val);
+        localStorage.setItem("lifesync-reminder-time", val);
+        toast({ title: "Saved", description: `Daily reminder time set to ${val}.` });
+    };
+
+    const handleWeekStartChange = (val: string) => {
+        setWeekStart(val);
+        localStorage.setItem("lifesync-week-start", val);
+        toast({ title: "Saved", description: `Week start updated to ${val}.` });
+    };
+
     return (
-        <Card>
-            <CardHeader>
-                <CardTitle className="flex items-center gap-2"><SlidersHorizontal className="h-5 w-5 text-primary" />Preferences</CardTitle>
-                <CardDescription>Customize your LifeSync experience.</CardDescription>
+        <Card className="border-border/80 bg-card shadow-sm">
+            <CardHeader className="p-4 pb-2">
+                <CardTitle className="flex items-center gap-2 text-base"><SlidersHorizontal className="h-4 w-4 text-primary" />Preferences</CardTitle>
+                <CardDescription className="text-xs">Customize your LifeSync experience.</CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4">
-                <div className="space-y-2">
-                    <Label htmlFor="reminder-time">Daily Reminder Time</Label>
-                    <Input id="reminder-time" type="time" defaultValue="20:00" />
+            <CardContent className="space-y-3 p-4 pt-2">
+                <div className="space-y-1.5">
+                    <Label htmlFor="reminder-time" className="text-xs">Daily Reminder Time</Label>
+                    <Input
+                        id="reminder-time"
+                        type="time"
+                        className="h-10"
+                        value={reminderTime}
+                        onChange={(e) => handleTimeChange(e.target.value)}
+                    />
                 </div>
-                <div className="space-y-2">
-                    <Label htmlFor="week-start">Week Starts On</Label>
-                    <Select defaultValue="sunday">
-                        <SelectTrigger id="week-start">
+                <div className="space-y-1.5">
+                    <Label htmlFor="week-start" className="text-xs">Week Starts On</Label>
+                    <Select value={weekStart} onValueChange={handleWeekStartChange}>
+                        <SelectTrigger id="week-start" className="h-10">
                             <SelectValue placeholder="Select a day" />
                         </SelectTrigger>
                         <SelectContent>
@@ -181,14 +210,13 @@ const PreferencesSettings = () => {
 const AboutSection = () => {
     const { logout } = useAuth();
     return (
-        <Card>
-            <CardHeader>
-                <CardTitle className="flex items-center gap-2"><Info className="h-5 w-5 text-primary" />About</CardTitle>
+        <Card className="border-border/80 bg-card shadow-sm">
+            <CardHeader className="p-4 pb-2">
+                <CardTitle className="flex items-center gap-2 text-base"><Info className="h-4 w-4 text-primary" />Account &amp; About</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-4">
-                <p className="text-sm text-muted-foreground">Lifetracker v1.0.0</p>
-                <Button variant="outline" className="w-full">Seed Mock Data</Button>
-                <Button variant="destructive" className="w-full" onClick={logout}>Log Out</Button>
+            <CardContent className="space-y-3 p-4 pt-2">
+                <p className="text-xs text-muted-foreground">LifeSync Studio v1.0.0</p>
+                <Button variant="destructive" className="h-10 w-full" onClick={logout}>Log Out</Button>
             </CardContent>
         </Card>
     )
@@ -199,10 +227,14 @@ import { GoogleFitConnect } from "@/components/fitness/GoogleFitConnect";
 export default function SettingsPage() {
     return (
         <div className="p-4 space-y-4">
-            <h1 className="text-2xl font-bold font-headline flex items-center gap-2">
-                <SettingsIcon className="h-6 w-6 text-primary" />
-                Settings
-            </h1>
+            <div>
+                <h1 className="text-xl font-bold tracking-tight text-foreground">
+                    Settings
+                </h1>
+                <p className="text-xs text-muted-foreground">
+                    Activities, books, integrations &amp; account
+                </p>
+            </div>
 
             <GoogleFitConnect />
 
