@@ -419,20 +419,20 @@ const ActivityItem = ({
               />
             </div>
           ))}
-
-          {anyDone && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="w-full border-dashed"
-              onClick={handleAddEntry}
-            >
-              <Plus className="h-4 w-4 mr-1.5" />
-              Add another check-in
-            </Button>
-          )}
         </div>
+      )}
+
+      {anyDone && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="w-full border-dashed h-9"
+          onClick={handleAddEntry}
+        >
+          <Plus className="h-4 w-4 mr-1.5" />
+          Add another check-in
+        </Button>
       )}
     </div>
   );
