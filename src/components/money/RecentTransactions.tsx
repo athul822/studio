@@ -35,7 +35,7 @@ export function TransactionItem({
 
     return (
         <div
-            className="flex items-center justify-between p-3 rounded-xl bg-white shadow-sm border border-slate-50 mb-2 cursor-pointer hover:shadow-md transition-shadow group"
+            className="flex items-center justify-between p-3 rounded-xl bg-card shadow-sm border border-border/80 mb-2 cursor-pointer hover:shadow-md transition-shadow group"
             onClick={() => onClick?.(tx)}
         >
             <div className="flex items-center gap-3 flex-1 min-w-0">

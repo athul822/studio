@@ -33,7 +33,7 @@ export function MoneySourceList({ sources, onAddSource, onEditSource }: { source
                     return (
                         <div
                             key={source.id}
-                            className="flex items-center justify-between p-3 rounded-xl bg-white shadow-sm border border-slate-100 hover:shadow-md transition-shadow cursor-pointer group"
+                            className="flex items-center justify-between p-3 rounded-xl bg-card shadow-sm border border-border/80 hover:shadow-md transition-shadow cursor-pointer group"
                             onClick={() => onEditSource?.(source)}
                         >
                             <div className="flex items-center gap-3">
@@ -41,13 +41,13 @@ export function MoneySourceList({ sources, onAddSource, onEditSource }: { source
                                     <Icon className="h-5 w-5" />
                                 </div>
                                 <div>
-                                    <p className="font-semibold text-sm group-hover:text-primary transition-colors">{source.name}</p>
+                                    <p className="font-semibold text-sm text-foreground group-hover:text-primary transition-colors">{source.name}</p>
                                     <p className="text-xs text-muted-foreground capitalize">{source.source_type.replace('_', ' ')}</p>
                                 </div>
                             </div>
                             <div className="text-right flex items-center gap-2">
                                 <div>
-                                    <p className={`font-bold text-sm ${source.current_balance < 0 ? 'text-rose-500' : 'text-slate-900'}`}>
+                                    <p className={`font-bold text-sm ${source.current_balance < 0 ? 'text-rose-500' : 'text-foreground'}`}>
                                         ₹{source.current_balance.toLocaleString()}
                                     </p>
                                     {isCC && creditLimit > 0 && (

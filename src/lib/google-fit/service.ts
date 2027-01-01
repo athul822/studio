@@ -36,14 +36,20 @@ export const fitnessService = {
 
         if (tokens.refresh_token) {
             updates.refresh_token = tokens.refresh_token;
+            const { error } = await supabase
+                .from('google_fit_tokens')
+                .upsert({
+                    user_id: userId,
+                    ...updates
+                });
+            if (error) throw error;
+            return;
         }
 
         const { error } = await supabase
             .from('google_fit_tokens')
-            .upsert({
-                user_id: userId,
-                ...updates
-            });
+            .update(updates)
+            .eq('user_id', userId);
 
         if (error) throw error;
     },

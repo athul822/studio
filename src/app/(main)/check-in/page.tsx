@@ -122,7 +122,7 @@ const EntryFields = ({
   onChange: (updated: ActivityEntry) => void;
 }) => {
   const { value, note, metadata } = entry;
-  const isReading = activity.category.toLowerCase() === 'reading';
+  const isReading = (activity.category ?? '').toLowerCase() === 'reading';
 
   return (
     <div className="space-y-4">
@@ -508,12 +508,15 @@ export default function CheckInPage() {
         getActivities(user.id),
         getBooks(user.id)
       ]).then(([activitiesData, booksData]) => {
-        const activeActivities = activitiesData.filter(a => a.is_active);
+        const activeActivities = (activitiesData || []).filter(a => a.is_active);
         setActivities(activeActivities);
-        setBooks(booksData);
+        setBooks(booksData || []);
 
         // Initialize activity data
         setActivityData(buildActivityData(activeActivities, []));
+        setLoading(false);
+      }).catch((error) => {
+        console.error("Failed to load check-in data:", error);
         setLoading(false);
       });
     }
@@ -524,7 +527,9 @@ export default function CheckInPage() {
     if (user && activities.length > 0) {
       const dateStr = format(date, 'yyyy-MM-dd');
       getDailyLog(user.id, dateStr).then(({ items }) => {
-        setActivityData(buildActivityData(activities, items));
+        setActivityData(buildActivityData(activities, items || []));
+      }).catch((error) => {
+        console.error("Failed to load daily log:", error);
       });
     }
   }, [date, user, activities]);
@@ -661,6 +666,11 @@ export default function CheckInPage() {
     }
   };
 
+  const completedActivitiesCount = useMemo(() => {
+    return Array.from(activityData.values()).filter(d => d.entries.some(e => e.done)).length;
+  }, [activityData]);
+  const progressPercent = activities.length > 0 ? Math.round((completedActivitiesCount / activities.length) * 100) : 0;
+
   if (loading) {
     return (
       <div className="flex justify-center items-center h-screen">
@@ -668,11 +678,6 @@ export default function CheckInPage() {
       </div>
     );
   }
-
-  const completedActivitiesCount = useMemo(() => {
-    return Array.from(activityData.values()).filter(d => d.entries.some(e => e.done)).length;
-  }, [activityData]);
-  const progressPercent = activities.length > 0 ? Math.round((completedActivitiesCount / activities.length) * 100) : 0;
 
   return (
     <div className="p-4 space-y-3 pb-24">
