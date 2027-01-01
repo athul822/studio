@@ -8,7 +8,7 @@ import {
   ChevronRight,
   Settings,
   Target,
-  Wallet,
+  IndianRupee,
   CalendarClock,
   ArrowUpRight,
   ArrowDownRight,
@@ -186,7 +186,7 @@ export default function DashboardPage() {
             <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               This Month
             </CardTitle>
-            <Wallet className="h-4 w-4 text-primary" />
+            <IndianRupee className="h-4 w-4 text-primary" />
           </CardHeader>
           <CardContent className="p-3.5 pt-1 flex-1 flex flex-col justify-between gap-2">
             <div className="space-y-1">

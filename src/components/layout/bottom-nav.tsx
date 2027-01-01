@@ -7,13 +7,13 @@ import {
   CheckSquare,
   Target,
   Settings,
-  Landmark,
+  IndianRupee,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const navItems = [
   { href: "/", label: "Home", icon: Home },
-  { href: "/money", label: "Money", icon: Landmark },
+  { href: "/money", label: "Money", icon: IndianRupee },
   { href: "/check-in", label: "Check-in", icon: CheckSquare },
   { href: "/goals", label: "Goals", icon: Target },
   { href: "/settings", label: "Settings", icon: Settings },

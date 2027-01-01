@@ -1,11 +1,12 @@
 import { google } from 'googleapis';
-import { googleFitClient } from './client';
+import { createGoogleFitClient } from './client';
 import { createClient } from '@/lib/supabase/server';
 import { formatDateInTimeZone, getISTSyncRange } from '@/lib/utils/date';
 
 export const fitnessService = {
     async getAuthUrl() {
-        return googleFitClient.generateAuthUrl({
+        const oauthClient = createGoogleFitClient();
+        return oauthClient.generateAuthUrl({
             access_type: 'offline', // Crucial for getting a refresh token
             scope: [
                 'https://www.googleapis.com/auth/fitness.activity.read',
@@ -17,7 +18,8 @@ export const fitnessService = {
     },
 
     async getTokens(code: string) {
-        const { tokens } = await googleFitClient.getToken(code);
+        const oauthClient = createGoogleFitClient();
+        const { tokens } = await oauthClient.getToken(code);
         return tokens;
     },
 
@@ -62,19 +64,18 @@ export const fitnessService = {
         const tokens = await this.getStoredTokens(userId);
         if (!tokens) throw new Error("No Google Fit tokens found");
 
-        googleFitClient.setCredentials({
+        const oauthClient = createGoogleFitClient();
+        oauthClient.setCredentials({
             access_token: tokens.access_token,
             refresh_token: tokens.refresh_token,
             expiry_date: tokens.expiry_date,
         });
 
-        // Handle token refresh if needed (googleapis handles this automatically if refresh_token is set)
-        // But we might want to capture the new token and save it back
-        googleFitClient.on('tokens', async (newTokens) => {
+        oauthClient.on('tokens', async (newTokens) => {
             await this.saveTokens(userId, newTokens);
         });
 
-        const fitness = google.fitness({ version: 'v1', auth: googleFitClient });
+        const fitness = google.fitness({ version: 'v1', auth: oauthClient });
 
         // 1. Steps & Distance & Calories (Aggregate)
         const response = await fitness.users.dataset.aggregate({
@@ -132,7 +133,7 @@ export const fitnessService = {
                 });
 
                 // Upsert into Supabase
-                await supabase.from('fitness_data').upsert({
+                const { error: upsertError } = await supabase.from('fitness_data').upsert({
                     user_id: userId,
                     date: date,
                     step_count: stepCount,
@@ -143,6 +144,10 @@ export const fitnessService = {
                 }, {
                     onConflict: 'user_id,date'
                 });
+
+                if (upsertError) {
+                    throw upsertError;
+                }
             }
         } catch (error) {
             console.error("Sync failed:", error);

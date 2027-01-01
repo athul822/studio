@@ -50,6 +50,12 @@ export function FitnessSummaryCard() {
     };
 
     fetchData();
+
+    const onFitnessSynced = () => {
+      fetchData();
+    };
+    window.addEventListener("lifesync:fitness-synced", onFitnessSynced);
+    return () => window.removeEventListener("lifesync:fitness-synced", onFitnessSynced);
   }, []);
 
   return (

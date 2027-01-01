@@ -46,6 +46,13 @@ function ActivityIcon({ name, className }: { name: string, className?: string })
   return <Icon className={className} />;
 }
 
+function createEntryId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `entry_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
 interface ActivityEntry {
   entryId: string;
   done: boolean;
@@ -89,7 +96,7 @@ function buildActivityData(activities: Activity[], items: DailyLogItem[]): Map<s
         activity,
         entries: [
           {
-            entryId: crypto.randomUUID(),
+            entryId: createEntryId(),
             done: false,
             value: 0,
             note: '',
@@ -293,7 +300,7 @@ const ActivityItem = ({
       entries: [
         ...entries,
         {
-          entryId: crypto.randomUUID(),
+          entryId: createEntryId(),
           done: true,
           value: 0,
           note: '',
@@ -312,14 +319,14 @@ const ActivityItem = ({
         remaining.length > 0
           ? remaining
           : [
-              {
-                entryId: crypto.randomUUID(),
-                done: false,
-                value: 0,
-                note: '',
-                metadata: {},
-              },
-            ],
+            {
+              entryId: createEntryId(),
+              done: false,
+              value: 0,
+              note: '',
+              metadata: {},
+            },
+          ],
     });
   };
 
@@ -592,10 +599,10 @@ export default function CheckInPage() {
       const existingTarget = await getDailyLog(user.id, todayStr);
       const hasSavedData = Boolean(
         existingTarget.log &&
-          (existingTarget.items.length > 0 ||
-            existingTarget.log.reflection ||
-            existingTarget.log.mood != null ||
-            existingTarget.log.energy != null)
+        (existingTarget.items.length > 0 ||
+          existingTarget.log.reflection ||
+          existingTarget.log.mood != null ||
+          existingTarget.log.energy != null)
       );
 
       if (hasLocalData || hasSavedData) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/use-auth";
@@ -35,6 +35,41 @@ export default function MainLayout({
   children: React.ReactNode;
 }) {
   const [isDark, setIsDark] = useState(false);
+  const { user } = useAuth();
+  const lastSyncRef = useRef<number>(0);
+
+  useEffect(() => {
+    if (!user) return;
+
+    const syncFitness = async () => {
+      const now = Date.now();
+      if (now - lastSyncRef.current < 60_000) return;
+      lastSyncRef.current = now;
+
+      try {
+        const res = await fetch("/api/cron/sync-fitness", { cache: "no-store" });
+        if (res.ok) {
+          const body = await res.json();
+          if (body?.success) {
+            window.dispatchEvent(new CustomEvent("lifesync:fitness-synced"));
+          }
+        }
+      } catch (error) {
+        console.error("Background Google Fit sync failed:", error);
+      }
+    };
+
+    syncFitness();
+
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        syncFitness();
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => document.removeEventListener("visibilitychange", handleVisibility);
+  }, [user]);
 
   useEffect(() => {
     const saved = localStorage.getItem("lifesync-theme");
