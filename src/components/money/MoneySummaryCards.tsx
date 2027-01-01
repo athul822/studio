@@ -5,7 +5,6 @@ import {
   Landmark,
   ArrowUpRight,
   ArrowDownLeft,
-  Wallet,
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
@@ -25,8 +24,6 @@ export function MoneySummaryCards({
   selectedMonth?: Date;
   onMonthChange?: (date: Date) => void;
 }) {
-  const monthlyBalance = monthlyIncome - monthlyExpense;
-
   const handlePrevMonth = () => {
     if (selectedMonth && onMonthChange) {
       onMonthChange(subMonths(selectedMonth, 1));
@@ -75,60 +72,41 @@ export function MoneySummaryCards({
       )}
 
       <div className="grid grid-cols-2 gap-2.5">
-        <Card className="border-border/80 bg-card shadow-sm">
-          <CardContent className="p-3.5">
-            <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>Net Worth</span>
-              <Landmark className="h-3.5 w-3.5 text-primary" />
-            </div>
-            <div className="mt-1 text-lg font-bold text-foreground tabular-nums">
-              ₹{netWorth.toLocaleString()}
-            </div>
-          </CardContent>
-        </Card>
+          <Card className="col-span-2 border-border/80 bg-card shadow-sm">
+            <CardContent className="p-3.5">
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span>Net Worth</span>
+                <Landmark className="h-3.5 w-3.5 text-primary" />
+              </div>
+                <div className="mt-1 text-2xl font-bold text-foreground tabular-nums">
+                  ₹{netWorth.toLocaleString()}
+                </div>
+            </CardContent>
+          </Card>
 
-        <Card className="border-border/80 bg-card shadow-sm">
-          <CardContent className="p-3.5">
-            <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>Balance</span>
-              <Wallet className="h-3.5 w-3.5 text-primary" />
-            </div>
-            <div
-              className={`mt-1 text-lg font-bold tabular-nums ${
-                monthlyBalance >= 0
-                  ? "text-foreground"
-                  : "text-rose-600 dark:text-rose-400"
-              }`}
-            >
-              {monthlyBalance >= 0 ? "" : "-"}₹
-              {Math.abs(monthlyBalance).toLocaleString()}
-            </div>
-          </CardContent>
-        </Card>
+          <Card className="border-border/80 bg-card shadow-sm">
+            <CardContent className="p-3.5">
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span>Income</span>
+                <ArrowUpRight className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+              </div>
+              <div className="mt-1 text-lg font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                +₹{monthlyIncome.toLocaleString()}
+              </div>
+            </CardContent>
+          </Card>
 
-        <Card className="border-border/80 bg-card shadow-sm">
-          <CardContent className="p-3.5">
-            <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>Income</span>
-              <ArrowUpRight className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-            </div>
-            <div className="mt-1 text-lg font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
-              +₹{monthlyIncome.toLocaleString()}
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border-border/80 bg-card shadow-sm">
-          <CardContent className="p-3.5">
-            <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>Expenses</span>
-              <ArrowDownLeft className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" />
-            </div>
-            <div className="mt-1 text-lg font-bold text-rose-600 dark:text-rose-400 tabular-nums">
-              -₹{monthlyExpense.toLocaleString()}
-            </div>
-          </CardContent>
-        </Card>
+          <Card className="border-border/80 bg-card shadow-sm">
+            <CardContent className="p-3.5">
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span>Expenses</span>
+                <ArrowDownLeft className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" />
+              </div>
+              <div className="mt-1 text-lg font-bold text-rose-600 dark:text-rose-400 tabular-nums">
+                -₹{monthlyExpense.toLocaleString()}
+              </div>
+            </CardContent>
+          </Card>
       </div>
     </div>
   );

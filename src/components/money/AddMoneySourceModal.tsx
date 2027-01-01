@@ -33,6 +33,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Landmark, Wallet, TrendingUp, CreditCard, PiggyBank, Heart, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { MoneySource } from "@/lib/types";
+import { calculateFDMaturity } from "@/lib/utils/money";
 
 const sourceSchema = z.object({
     name: z.string().min(1, "Name is required"),
@@ -42,6 +43,9 @@ const sourceSchema = z.object({
     icon: z.string().default("Landmark"),
     color: z.string().default("bg-blue-100 text-blue-600"),
     credit_limit: z.coerce.number().optional(),
+    fd_start_date: z.string().optional(),
+    fd_end_date: z.string().optional(),
+    fd_interest_rate: z.coerce.number().optional(),
 });
 
 type SourceFormValues = z.infer<typeof sourceSchema>;
@@ -91,6 +95,9 @@ export function AddMoneySourceModal({
             icon: initialData.icon || "Landmark",
             color: initialData.color || "bg-blue-100 text-blue-600",
             credit_limit: (initialData.metadata as any)?.credit_limit,
+            fd_start_date: (initialData.metadata as any)?.fd_start_date || "",
+            fd_end_date: (initialData.metadata as any)?.fd_end_date || "",
+            fd_interest_rate: (initialData.metadata as any)?.fd_interest_rate,
         } : {
             name: "",
             source_type: "bank_account",
@@ -99,14 +106,36 @@ export function AddMoneySourceModal({
             icon: "Landmark",
             color: "bg-blue-100 text-blue-600",
             credit_limit: undefined,
+            fd_start_date: "",
+            fd_end_date: "",
+            fd_interest_rate: undefined,
         }
     });
 
     const sourceType = form.watch("source_type");
+    const watchedBalance = form.watch("current_balance");
+    const watchedStart = form.watch("fd_start_date");
+    const watchedEnd = form.watch("fd_end_date");
+    const watchedRate = form.watch("fd_interest_rate");
+
+    const fdMaturity = sourceType === 'fd'
+        ? calculateFDMaturity(Number(watchedBalance) || 0, Number(watchedRate), watchedStart, watchedEnd)
+        : null;
 
     async function onSubmit(data: SourceFormValues) {
         setIsSubmitting(true);
         try {
+            const metadata =
+                data.source_type === 'credit_card'
+                    ? { credit_limit: data.credit_limit }
+                    : data.source_type === 'fd'
+                        ? {
+                              fd_start_date: data.fd_start_date || undefined,
+                              fd_end_date: data.fd_end_date || undefined,
+                              fd_interest_rate: data.fd_interest_rate ?? undefined,
+                          }
+                        : {};
+
             if (initialData) {
                 await updateMoneySource(userId, initialData.id, {
                     name: data.name,
@@ -115,7 +144,7 @@ export function AddMoneySourceModal({
                     currency: data.currency,
                     icon: data.icon,
                     color: data.color,
-                    metadata: data.source_type === 'credit_card' ? { credit_limit: data.credit_limit } : {},
+                    metadata,
                 });
                 toast({ title: "Money source updated" });
             } else {
@@ -128,8 +157,7 @@ export function AddMoneySourceModal({
                     color: data.color,
                     display_order: 0,
                     is_active: true,
-
-                    metadata: data.source_type === 'credit_card' ? { credit_limit: data.credit_limit } : {}
+                    metadata,
                 });
                 toast({ title: "Money source added" });
             }
@@ -287,6 +315,65 @@ export function AddMoneySourceModal({
                                     </FormItem>
                                 )}
                             />
+                        )}
+
+                        {sourceType === 'fd' && (
+                            <div className="space-y-3 rounded-xl border border-border/80 bg-muted/40 p-3">
+                                <div className="grid grid-cols-2 gap-3">
+                                    <FormField
+                                        control={form.control}
+                                        name="fd_start_date"
+                                        render={({ field }) => (
+                                            <FormItem>
+                                                <FormLabel className="text-xs">Start Date</FormLabel>
+                                                <FormControl>
+                                                    <Input type="date" {...field} />
+                                                </FormControl>
+                                                <FormMessage />
+                                            </FormItem>
+                                        )}
+                                    />
+                                    <FormField
+                                        control={form.control}
+                                        name="fd_end_date"
+                                        render={({ field }) => (
+                                            <FormItem>
+                                                <FormLabel className="text-xs">Maturity Date</FormLabel>
+                                                <FormControl>
+                                                    <Input type="date" {...field} />
+                                                </FormControl>
+                                                <FormMessage />
+                                            </FormItem>
+                                        )}
+                                    />
+                                </div>
+                                <FormField
+                                    control={form.control}
+                                    name="fd_interest_rate"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel className="text-xs">Interest Rate (% p.a.)</FormLabel>
+                                            <FormControl>
+                                                <Input type="number" step="0.01" placeholder="e.g. 7.25" {...field} value={field.value ?? ""} />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                                {fdMaturity && (
+                                    <div className="flex items-center justify-between rounded-lg bg-card px-3 py-2 border border-border/60 text-xs">
+                                        <span className="text-muted-foreground">Est. Maturity Return</span>
+                                        <div className="text-right">
+                                            <p className="font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                                                ₹{fdMaturity.maturityAmount.toLocaleString()}
+                                            </p>
+                                            <p className="text-[10px] text-muted-foreground">
+                                                +₹{fdMaturity.interestEarned.toLocaleString()} interest
+                                            </p>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
                         )}
 
                         <FormField

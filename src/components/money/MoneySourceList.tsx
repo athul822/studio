@@ -4,6 +4,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { MoneySource } from "@/lib/types";
 import { Landmark, CreditCard, Wallet, TrendingUp, PiggyBank, Plus, MoreVertical } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { format } from "date-fns";
+import { parseLocalDate } from "@/lib/utils/date";
+import { calculateFDMaturity } from "@/lib/utils/money";
 
 const ICON_MAP: Record<string, any> = {
     Landmark,
@@ -29,6 +32,14 @@ export function MoneySourceList({ sources, onAddSource, onEditSource }: { source
                     const creditLimit = Number(source.metadata?.credit_limit || 0);
                     const available = Number(source.current_balance);
                     const debt = isCC && creditLimit > 0 ? creditLimit - available : 0;
+
+                    const isFD = source.source_type === 'fd';
+                    const fdStart = source.metadata?.fd_start_date;
+                    const fdEnd = source.metadata?.fd_end_date;
+                    const fdRate = source.metadata?.fd_interest_rate;
+                    const fdMaturity = isFD
+                        ? calculateFDMaturity(Number(source.current_balance), fdRate != null ? Number(fdRate) : undefined, fdStart, fdEnd)
+                        : null;
 
                     return (
                         <div
@@ -60,6 +71,16 @@ export function MoneySourceList({ sources, onAddSource, onEditSource }: { source
                                                     ₹{debt.toLocaleString()} Used
                                                 </p>
                                             )}
+                                        </div>
+                                    )}
+                                    {isFD && fdMaturity && fdEnd && (
+                                        <div className="flex flex-col items-end">
+                                            <p className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                                                Returns ₹{fdMaturity.maturityAmount.toLocaleString()}
+                                            </p>
+                                            <p className="text-[10px] text-muted-foreground">
+                                                {fdRate}% • Matures {format(parseLocalDate(fdEnd), 'MMM d, yyyy')}
+                                            </p>
                                         </div>
                                     )}
                                 </div>
