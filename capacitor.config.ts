@@ -3,27 +3,49 @@ import { KeyboardResize } from '@capacitor/keyboard';
 
 const isDev = process.env.CAPACITOR_ENV === 'development';
 
-const devServerUrl =
-  process.env.CAPACITOR_DEV_SERVER_URL || 'http://10.0.2.2:9002';
-
-const prodServerUrl =
-  process.env.CAPACITOR_SERVER_URL ||
-  (process.env.NEXT_PUBLIC_APP_URL?.startsWith('https://')
-    ? process.env.NEXT_PUBLIC_APP_URL
-    : undefined);
-
-const activeServerUrl = isDev ? devServerUrl : prodServerUrl;
-
-function getHostname(url?: string): string | null {
-  if (!url) return null;
+function parseValidUrl(rawUrl?: string): URL | null {
+  const trimmed = rawUrl?.trim();
+  if (!trimmed) return null;
   try {
-    return new URL(url).hostname;
+    return new URL(trimmed);
   } catch {
     return null;
   }
 }
 
-const serverHost = getHostname(activeServerUrl);
+function resolveServerUrl(): URL | null {
+  if (isDev) {
+    const rawDevUrl =
+      process.env.CAPACITOR_DEV_SERVER_URL?.trim() || 'http://10.0.2.2:9002';
+    const parsed = parseValidUrl(rawDevUrl);
+    if (!parsed || (parsed.protocol !== 'http:' && parsed.protocol !== 'https:')) {
+      throw new Error(
+        `Invalid CAPACITOR_DEV_SERVER_URL: "${rawDevUrl}". Expected an http:// or https:// URL.`
+      );
+    }
+    return parsed;
+  }
+
+  const rawProdUrl =
+    process.env.CAPACITOR_SERVER_URL?.trim() ||
+    process.env.NEXT_PUBLIC_APP_URL?.trim();
+
+  if (!rawProdUrl) {
+    return null;
+  }
+
+  const parsed = parseValidUrl(rawProdUrl);
+  if (!parsed || parsed.protocol !== 'https:') {
+    throw new Error(
+      `Invalid production Capacitor server URL: "${rawProdUrl}". Production builds require a valid https:// URL.`
+    );
+  }
+
+  return parsed;
+}
+
+const activeServerUrl = resolveServerUrl();
+const serverHost = activeServerUrl?.hostname ?? null;
 
 const config: CapacitorConfig = {
   appId: 'com.lifesync.studio',
@@ -32,8 +54,8 @@ const config: CapacitorConfig = {
   ...(activeServerUrl
     ? {
         server: {
-          url: activeServerUrl,
-          cleartext: isDev && activeServerUrl.startsWith('http://'),
+          url: activeServerUrl.toString().replace(/\/$/, ''),
+          cleartext: isDev && activeServerUrl.protocol === 'http:',
           androidScheme: 'https',
           allowNavigation: [
             ...(serverHost ? [serverHost] : []),

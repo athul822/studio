@@ -12,6 +12,29 @@ import { WifiOff } from "lucide-react";
 import { isAndroidApp, isCapacitorNative } from "@/lib/capacitor/platform";
 import { useToast } from "@/hooks/use-toast";
 
+type ListenerHandle = { remove: () => Promise<void> };
+
+const HANDLED_AUTH_URL_STORAGE_KEY = "lifesync:last_handled_auth_url";
+const handledUrlsInMemory = new Set<string>();
+
+function hasHandledAuthUrl(url: string): boolean {
+  if (handledUrlsInMemory.has(url)) return true;
+  try {
+    return window.sessionStorage.getItem(HANDLED_AUTH_URL_STORAGE_KEY) === url;
+  } catch {
+    return false;
+  }
+}
+
+function markAuthUrlHandled(url: string): void {
+  handledUrlsInMemory.add(url);
+  try {
+    window.sessionStorage.setItem(HANDLED_AUTH_URL_STORAGE_KEY, url);
+  } catch {
+    // Ignore sessionStorage availability errors
+  }
+}
+
 export function AndroidLifecycle() {
   const pathname = usePathname();
   const router = useRouter();
@@ -19,10 +42,21 @@ export function AndroidLifecycle() {
   const [isOnline, setIsOnline] = useState(true);
   const lastBackPressRef = useRef<number>(0);
   const pathnameRef = useRef(pathname);
+  const routerRef = useRef(router);
+  const toastRef = useRef(toast);
+  const lastActiveRef = useRef<boolean>(true);
 
   useEffect(() => {
     pathnameRef.current = pathname;
   }, [pathname]);
+
+  useEffect(() => {
+    routerRef.current = router;
+  }, [router]);
+
+  useEffect(() => {
+    toastRef.current = toast;
+  }, [toast]);
 
   // 1. Hide SplashScreen & sync StatusBar with theme
   useEffect(() => {
@@ -62,63 +96,78 @@ export function AndroidLifecycle() {
   useEffect(() => {
     if (!isCapacitorNative()) return;
 
-    let showHandle: { remove: () => Promise<void> } | null = null;
-    let hideHandle: { remove: () => Promise<void> } | null = null;
+    let cancelled = false;
+    const handles: ListenerHandle[] = [];
 
-    const setupKeyboard = async () => {
-      try {
-        showHandle = await Keyboard.addListener("keyboardWillShow", () => {
-          document.body.classList.add("capacitor-keyboard-open");
-        });
-        hideHandle = await Keyboard.addListener("keyboardDidHide", () => {
-          document.body.classList.remove("capacitor-keyboard-open");
-        });
-      } catch {
-        // Ignore on unsupported platforms
+    const registerKeyboardListeners = async () => {
+      const onShow = () => document.body.classList.add("capacitor-keyboard-open");
+      const onHide = () => document.body.classList.remove("capacitor-keyboard-open");
+
+      const registrations = [
+        Keyboard.addListener("keyboardWillShow", onShow),
+        Keyboard.addListener("keyboardDidShow", onShow),
+        Keyboard.addListener("keyboardDidHide", onHide),
+      ];
+
+      for (const promise of registrations) {
+        try {
+          const handle = await promise;
+          if (cancelled) {
+            await handle.remove().catch(() => {});
+          } else {
+            handles.push(handle);
+          }
+        } catch {
+          // Ignore on unsupported platforms
+        }
       }
     };
 
-    setupKeyboard();
+    void registerKeyboardListeners();
 
     return () => {
+      cancelled = true;
       document.body.classList.remove("capacitor-keyboard-open");
-      showHandle?.remove();
-      hideHandle?.remove();
+      handles.forEach((h) => void h.remove().catch(() => {}));
     };
   }, []);
 
   // 3. Network connectivity monitoring (Capacitor Network on native, navigator on web)
   useEffect(() => {
-    let mounted = true;
-    let networkHandle: { remove: () => Promise<void> } | null = null;
+    let cancelled = false;
+    let networkHandle: ListenerHandle | null = null;
 
     const handleOnline = () => {
-      if (!mounted) return;
+      if (cancelled) return;
       setIsOnline(true);
       window.dispatchEvent(new CustomEvent("lifesync:network-online"));
     };
 
     const handleOffline = () => {
-      if (!mounted) return;
+      if (cancelled) return;
       setIsOnline(false);
     };
 
     if (isCapacitorNative()) {
       Network.getStatus()
         .then((status) => {
-          if (mounted) setIsOnline(status.connected);
+          if (!cancelled) setIsOnline(status.connected);
         })
         .catch(() => {});
 
       Network.addListener("networkStatusChange", (status) => {
-        if (!mounted) return;
+        if (cancelled) return;
         setIsOnline(status.connected);
         if (status.connected) {
           window.dispatchEvent(new CustomEvent("lifesync:network-online"));
         }
       })
         .then((handle) => {
-          networkHandle = handle;
+          if (cancelled) {
+            void handle.remove().catch(() => {});
+          } else {
+            networkHandle = handle;
+          }
         })
         .catch(() => {});
     } else if (typeof window !== "undefined") {
@@ -128,8 +177,8 @@ export function AndroidLifecycle() {
     }
 
     return () => {
-      mounted = false;
-      networkHandle?.remove();
+      cancelled = true;
+      void networkHandle?.remove().catch(() => {});
       if (typeof window !== "undefined") {
         window.removeEventListener("online", handleOnline);
         window.removeEventListener("offline", handleOffline);
@@ -137,21 +186,83 @@ export function AndroidLifecycle() {
     };
   }, []);
 
-  // 4. Android hardware Back Button & App Resume / Deep Link lifecycle
+  // 4. Android hardware Back Button, App Resume / Pause & Deep Link lifecycle
   useEffect(() => {
     if (!isCapacitorNative()) return;
 
-    let backHandle: { remove: () => Promise<void> } | null = null;
-    let stateHandle: { remove: () => Promise<void> } | null = null;
-    let urlHandle: { remove: () => Promise<void> } | null = null;
+    let cancelled = false;
+    const handles: ListenerHandle[] = [];
 
-    const setupAppListeners = async () => {
-      backHandle = await App.addListener("backButton", ({ canGoBack }) => {
-        // Priority 1: Close any open Radix Dialog / AlertDialog / Sheet / Popover
-        const openDialog = document.querySelector(
-          '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]'
+    const handleIncomingUrl = (url: string) => {
+      if (!url) return;
+      try {
+        const parsed = new URL(url);
+        const isAuthDeepLink =
+          parsed.protocol === "com.lifesync.studio:" &&
+          (parsed.host === "auth" || parsed.pathname.startsWith("/auth/callback"));
+
+        if (isAuthDeepLink) {
+          if (hasHandledAuthUrl(url)) {
+            return;
+          }
+          markAuthUrlHandled(url);
+          Browser.close().catch(() => {});
+
+          const authError = parsed.searchParams.get("error");
+          if (authError === "access_denied") {
+            routerRef.current.replace("/login");
+            return;
+          }
+          if (authError) {
+            routerRef.current.replace("/auth/auth-code-error");
+            return;
+          }
+
+          const callbackPath =
+            parsed.host === "auth"
+              ? `/auth${parsed.pathname}${parsed.search}`
+              : `${parsed.pathname}${parsed.search}`;
+
+          window.location.assign(callbackPath);
+          return;
+        }
+
+        if (parsed.protocol === "com.lifesync.studio:" && parsed.host) {
+          const targetPath = `/${parsed.host}${parsed.pathname === "/" ? "" : parsed.pathname}${parsed.search}`;
+          routerRef.current.push(targetPath);
+          return;
+        }
+
+        if (parsed.pathname && parsed.pathname !== "/") {
+          routerRef.current.push(`${parsed.pathname}${parsed.search}`);
+        }
+      } catch {
+        // Ignore malformed deep links without logging sensitive params
+      }
+    };
+
+    const registerAppListener = async <T,>(
+      register: () => Promise<ListenerHandle>
+    ) => {
+      try {
+        const handle = await register();
+        if (cancelled) {
+          await handle.remove().catch(() => {});
+        } else {
+          handles.push(handle);
+        }
+      } catch {
+        // Ignore if App plugin is unavailable
+      }
+    };
+
+    void registerAppListener(() =>
+      App.addListener("backButton", ({ canGoBack }) => {
+        // Priority 1: Close any open Radix Dialog / AlertDialog / Sheet / Popover / Menu
+        const openOverlay = document.querySelector(
+          '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"], [data-radix-popper-content-wrapper] [data-state="open"]'
         );
-        if (openDialog) {
+        if (openOverlay) {
           document.dispatchEvent(
             new KeyboardEvent("keydown", {
               key: "Escape",
@@ -175,63 +286,56 @@ export function AndroidLifecycle() {
         // Priority 3: Navigate back on nested routes
         const currentPath = pathnameRef.current;
         if (canGoBack && currentPath !== "/" && currentPath !== "/login") {
-          router.back();
+          routerRef.current.back();
           return;
         }
 
         // Priority 4: Double-back confirmation on main dashboard / login
         const now = Date.now();
         if (now - lastBackPressRef.current < 2000) {
-          App.exitApp();
+          App.exitApp().catch(() => {});
         } else {
           lastBackPressRef.current = now;
-          toast({
+          toastRef.current({
             title: "Press back again to exit",
             duration: 1800,
           });
         }
-      });
+      })
+    );
 
-      stateHandle = await App.addListener("appStateChange", ({ isActive }) => {
+    void registerAppListener(() =>
+      App.addListener("appStateChange", ({ isActive }) => {
+        if (isActive === lastActiveRef.current) return;
+        lastActiveRef.current = isActive;
         if (isActive) {
           window.dispatchEvent(new CustomEvent("lifesync:app-resumed"));
         } else {
           window.dispatchEvent(new CustomEvent("lifesync:app-paused"));
         }
-      });
+      })
+    );
 
-      urlHandle = await App.addListener("appUrlOpen", ({ url }) => {
-        try {
-          const parsed = new URL(url);
-          if (
-            parsed.protocol === "com.lifesync.studio:" &&
-            (parsed.host === "auth" || parsed.pathname.startsWith("/auth/callback"))
-          ) {
-            Browser.close().catch(() => {});
-            const callbackPath =
-              parsed.host === "auth"
-                ? `/auth${parsed.pathname}${parsed.search}`
-                : `${parsed.pathname}${parsed.search}`;
-            window.location.assign(callbackPath);
-            return;
-          }
-          if (parsed.pathname && parsed.pathname !== "/") {
-            router.push(`${parsed.pathname}${parsed.search}`);
-          }
-        } catch {
-          // Ignore malformed deep links
+    void registerAppListener(() =>
+      App.addListener("appUrlOpen", ({ url }) => {
+        handleIncomingUrl(url);
+      })
+    );
+
+    // Handle cold-start deep links (e.g., OAuth redirect when app process was killed)
+    App.getLaunchUrl()
+      .then((launch) => {
+        if (!cancelled && launch?.url) {
+          handleIncomingUrl(launch.url);
         }
-      });
-    };
-
-    setupAppListeners();
+      })
+      .catch(() => {});
 
     return () => {
-      backHandle?.remove();
-      stateHandle?.remove();
-      urlHandle?.remove();
+      cancelled = true;
+      handles.forEach((h) => void h.remove().catch(() => {}));
     };
-  }, [router, toast]);
+  }, []);
 
   if (isOnline) return null;
 

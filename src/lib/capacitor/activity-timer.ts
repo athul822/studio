@@ -10,6 +10,20 @@ import {
   type TimerDateSlice,
 } from './timer-types';
 
+export interface ActivityTimerDeps {
+  getDailyLog: typeof getDailyLog;
+  saveDailyLog: typeof saveDailyLog;
+  storage: Pick<typeof appStorage, 'getJSON' | 'setJSON' | 'removeItem'>;
+}
+
+const defaultDeps: ActivityTimerDeps = {
+  getDailyLog,
+  saveDailyLog,
+  storage: appStorage,
+};
+
+let inFlightStopPromise: Promise<StopTimerResult | null> | null = null;
+
 /**
  * Returns elapsed milliseconds using persistent timestamps.
  * Never relies on background JS intervals for accuracy.
@@ -74,15 +88,15 @@ export function splitDurationAcrossDates(
     cursor = sliceEnd;
   }
 
-  // Convert ms to integer minutes while preserving total rounded minutes.
+  // Convert ms to integer minutes while guaranteeing the sum equals totalMinutes.
   const totalMinutes = Math.max(1, Math.round(totalElapsedMs / 60_000));
   let allocated = 0;
 
   return slices.map((slice, index) => {
     const isLast = index === slices.length - 1;
-    const minutes = isLast
-      ? Math.max(0, totalMinutes - allocated)
-      : Math.round((slice.rawMs / totalElapsedMs) * totalMinutes);
+    const remaining = Math.max(0, totalMinutes - allocated);
+    const rawMinutes = Math.round((slice.rawMs / totalElapsedMs) * totalMinutes);
+    const minutes = isLast ? remaining : Math.min(rawMinutes, remaining);
     allocated += minutes;
 
     return {
@@ -94,8 +108,10 @@ export function splitDurationAcrossDates(
   });
 }
 
-export async function getActiveActivityTimer(): Promise<ActiveActivityTimer | null> {
-  const timer = await appStorage.getJSON<ActiveActivityTimer>(
+export async function getActiveActivityTimer(
+  deps: ActivityTimerDeps = defaultDeps
+): Promise<ActiveActivityTimer | null> {
+  const timer = await deps.storage.getJSON<ActiveActivityTimer>(
     ACTIVE_TIMER_STORAGE_KEY
   );
   if (!timer || timer.status !== 'running') return null;
@@ -110,9 +126,10 @@ export async function getActiveActivityTimer(): Promise<ActiveActivityTimer | nu
 export async function startActivityTimer(
   userId: string,
   activity: Pick<Activity, 'id' | 'name' | 'type' | 'icon' | 'color'>,
-  now: number = Date.now()
+  now: number = Date.now(),
+  deps: ActivityTimerDeps = defaultDeps
 ): Promise<StartTimerResult> {
-  const existing = await getActiveActivityTimer();
+  const existing = await getActiveActivityTimer(deps);
   if (existing) {
     return { started: false, conflict: existing };
   }
@@ -130,7 +147,7 @@ export async function startActivityTimer(
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
   };
 
-  await appStorage.setJSON(ACTIVE_TIMER_STORAGE_KEY, timer);
+  await deps.storage.setJSON(ACTIVE_TIMER_STORAGE_KEY, timer);
 
   if (typeof window !== 'undefined') {
     window.dispatchEvent(
@@ -144,23 +161,29 @@ export async function startActivityTimer(
 /**
  * Stops the currently active timer, splits duration across midnight if needed,
  * and saves the resulting entry into the existing Daily Check-in model.
+ * Concurrent calls share the same in-flight stop operation to prevent duplicates.
  */
 export async function stopAndSaveActivityTimer(
-  endTimestamp: number = Date.now()
+  endTimestamp: number = Date.now(),
+  deps: ActivityTimerDeps = defaultDeps
 ): Promise<StopTimerResult | null> {
-  const timer = await getActiveActivityTimer();
-  if (!timer) return null;
+  if (inFlightStopPromise) {
+    return inFlightStopPromise;
+  }
 
-  const slices = splitDurationAcrossDates(timer.startTimestamp, endTimestamp);
+  const runStop = async (): Promise<StopTimerResult | null> => {
+    const timer = await getActiveActivityTimer(deps);
+    if (!timer) return null;
 
-  for (const slice of slices) {
-    if (slice.durationMinutes <= 0 && slices.length > 1) continue;
+    const slices = splitDurationAcrossDates(timer.startTimestamp, endTimestamp);
 
-    const { log, items } = await getDailyLog(timer.userId, slice.date);
+    for (const slice of slices) {
+      if (slice.durationMinutes <= 0 && slices.length > 1) continue;
 
-    const existingItems = items
-      .filter((item) => item.status === 'done')
-      .map((item) => ({
+      const { log, items } = await deps.getDailyLog(timer.userId, slice.date);
+
+      // Preserve ALL existing entries (done and skipped) along with notes, values & metadata
+      const existingItems = items.map((item) => ({
         activity_id: item.activity_id,
         status: item.status,
         duration_minutes: item.duration_minutes,
@@ -169,55 +192,64 @@ export async function stopAndSaveActivityTimer(
         metadata: item.metadata,
       }));
 
-    // Prevent duplicate entries for the exact same timer session
-    const alreadyRecorded = existingItems.some(
-      (item) =>
-        item.activity_id === timer.activityId &&
-        item.metadata?.timerStartTimestamp === timer.startTimestamp
-    );
-
-    if (!alreadyRecorded) {
-      existingItems.push({
-        activity_id: timer.activityId,
-        status: 'done',
-        duration_minutes: slice.durationMinutes,
-        value:
-          timer.activityType === 'time_minutes'
-            ? slice.durationMinutes
-            : undefined,
-        note: undefined,
-        metadata: {
-          source: 'activity_timer',
-          timerStartTimestamp: timer.startTimestamp,
-          timerEndTimestamp: slice.endTimestamp,
-          timezone: timer.timezone,
-        },
-      });
-
-      await saveDailyLog(
-        timer.userId,
-        slice.date,
-        existingItems,
-        log?.reflection,
-        log?.mood,
-        log?.energy
+      // Prevent duplicate entries for the exact same timer session
+      const alreadyRecorded = existingItems.some(
+        (item) =>
+          item.activity_id === timer.activityId &&
+          item.metadata?.timerStartTimestamp === timer.startTimestamp
       );
+
+      if (!alreadyRecorded) {
+        existingItems.push({
+          activity_id: timer.activityId,
+          status: 'done',
+          duration_minutes: slice.durationMinutes,
+          value:
+            timer.activityType === 'time_minutes'
+              ? slice.durationMinutes
+              : undefined,
+          note: undefined,
+          metadata: {
+            source: 'activity_timer',
+            timerStartTimestamp: timer.startTimestamp,
+            timerEndTimestamp: slice.endTimestamp,
+            timezone: timer.timezone,
+          },
+        });
+
+        await deps.saveDailyLog(
+          timer.userId,
+          slice.date,
+          existingItems,
+          log?.reflection,
+          log?.mood,
+          log?.energy
+        );
+      }
     }
-  }
 
-  await appStorage.removeItem(ACTIVE_TIMER_STORAGE_KEY);
+    // Remove the active timer only after all database writes have succeeded
+    await deps.storage.removeItem(ACTIVE_TIMER_STORAGE_KEY);
 
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('lifesync:timer-updated', { detail: null }));
-    window.dispatchEvent(new CustomEvent('lifesync:checkin-saved'));
-  }
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('lifesync:timer-updated', { detail: null }));
+      window.dispatchEvent(new CustomEvent('lifesync:checkin-saved'));
+    }
 
-  return {
-    timer,
-    endTimestamp,
-    totalElapsedMs: calculateElapsedMs(timer, endTimestamp),
-    slices,
+    return {
+      timer,
+      endTimestamp,
+      totalElapsedMs: calculateElapsedMs(timer, endTimestamp),
+      slices,
+    };
   };
+
+  inFlightStopPromise = runStop();
+  try {
+    return await inFlightStopPromise;
+  } finally {
+    inFlightStopPromise = null;
+  }
 }
 
 /**
@@ -226,9 +258,11 @@ export async function stopAndSaveActivityTimer(
  */
 export async function switchActivityTimer(
   userId: string,
-  nextActivity: Pick<Activity, 'id' | 'name' | 'type' | 'icon' | 'color'>
+  nextActivity: Pick<Activity, 'id' | 'name' | 'type' | 'icon' | 'color'>,
+  now: number = Date.now(),
+  deps: ActivityTimerDeps = defaultDeps
 ): Promise<{ previous: StopTimerResult | null; current: StartTimerResult }> {
-  const previous = await stopAndSaveActivityTimer();
-  const current = await startActivityTimer(userId, nextActivity);
+  const previous = await stopAndSaveActivityTimer(now, deps);
+  const current = await startActivityTimer(userId, nextActivity, now, deps);
   return { previous, current };
 }

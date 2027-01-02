@@ -15,7 +15,7 @@ export async function getDailyLog(userId: string, date: string): Promise<{ log: 
 
     if (logError && logError.code !== 'PGRST116') { // PGRST116 = no rows returned
         console.error('Error fetching daily log:', logError);
-        return { log: null, items: [] };
+        throw new Error(logError.message || 'Failed to fetch daily log', { cause: logError });
     }
 
     if (!log) {
@@ -31,7 +31,7 @@ export async function getDailyLog(userId: string, date: string): Promise<{ log: 
 
     if (itemsError) {
         console.error('Error fetching daily log items:', itemsError);
-        return { log: log as DailyLog, items: [] };
+        throw new Error(itemsError.message || 'Failed to fetch daily log items', { cause: itemsError });
     }
 
     return { log: log as DailyLog, items: (items || []) as DailyLogItem[] };
