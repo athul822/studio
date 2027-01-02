@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <title>LifeSync</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-family: system-ui, -apple-system, sans-serif;
+        background: #f0f4f2;
+        color: #111827;
+        padding: 24px;
+        text-align: center;
+      }
+      @media (prefers-color-scheme: dark) {
+        body {
+          background: #0f172a;
+          color: #f8fafc;
+        }
+        .card {
+          background: #1e293b;
+          border-color: #334155;
+        }
+      }
+      .card {
+        max-width: 360px;
+        width: 100%;
+        padding: 24px;
+        border-radius: 16px;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+      }
+      .dot {
+        width: 12px;
+        height: 12px;
+        border-radius: 9999px;
+        background: #5ea39d;
+        margin: 0 auto 12px;
+      }
+      h1 {
+        font-size: 1.25rem;
+        margin: 0 0 8px;
+      }
+      p {
+        font-size: 0.9rem;
+        opacity: 0.8;
+        margin: 0 0 18px;
+        line-height: 1.45;
+      }
+      button {
+        background: #5ea39d;
+        color: #ffffff;
+        border: none;
+        border-radius: 10px;
+        padding: 10px 18px;
+        font-size: 0.9rem;
+        font-weight: 600;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <div class="dot"></div>
+      <h1>LifeSync</h1>
+      <p>
+        Unable to reach the LifeSync server. Check your internet connection and
+        try again.
+      </p>
+      <button type="button" onclick="window.location.reload()">Retry</button>
+    </div>
+  </body>
+</html>

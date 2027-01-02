@@ -77,11 +77,17 @@ export default function DashboardPage() {
   }, [fetchData]);
 
   useEffect(() => {
-    const onTxSaved = () => {
+    const onRefresh = () => {
       fetchData();
     };
-    window.addEventListener("lifesync:transaction-saved", onTxSaved);
-    return () => window.removeEventListener("lifesync:transaction-saved", onTxSaved);
+    window.addEventListener("lifesync:transaction-saved", onRefresh);
+    window.addEventListener("lifesync:checkin-saved", onRefresh);
+    window.addEventListener("lifesync:app-resumed", onRefresh);
+    return () => {
+      window.removeEventListener("lifesync:transaction-saved", onRefresh);
+      window.removeEventListener("lifesync:checkin-saved", onRefresh);
+      window.removeEventListener("lifesync:app-resumed", onRefresh);
+    };
   }, [fetchData]);
 
   if (loading) {

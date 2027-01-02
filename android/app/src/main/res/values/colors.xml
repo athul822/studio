@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="colorPrimary">#5ea39d</color>
+    <color name="colorPrimaryDark">#49847e</color>
+    <color name="colorAccent">#a98d94</color>
+    <color name="statusBarLight">#f0f4f2</color>
+    <color name="statusBarDark">#0f172a</color>
+    <color name="navigationBarLight">#ffffff</color>
+    <color name="navigationBarDark">#0f172a</color>
+</resources>

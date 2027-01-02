@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/use-auth";
 import { BottomNav } from "@/components/layout/bottom-nav";
 import { GlobalFAB } from "@/components/layout/global-fab";
+import { appStorage } from "@/lib/capacitor/storage";
 import { Loader2, Activity, BarChart2, Moon, Sun } from "lucide-react";
 
 function AuthGuard({ children }: { children: React.ReactNode }) {
@@ -68,28 +69,44 @@ export default function MainLayout({
     };
 
     document.addEventListener("visibilitychange", handleVisibility);
-    return () => document.removeEventListener("visibilitychange", handleVisibility);
+    window.addEventListener("lifesync:app-resumed", syncFitness);
+    window.addEventListener("lifesync:network-online", syncFitness);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibility);
+      window.removeEventListener("lifesync:app-resumed", syncFitness);
+      window.removeEventListener("lifesync:network-online", syncFitness);
+    };
   }, [user]);
 
   useEffect(() => {
-    const saved = localStorage.getItem("lifesync-theme");
-    const prefersDark =
-      saved === "dark" ||
-      (!saved && window.matchMedia("(prefers-color-scheme: dark)").matches);
-    document.documentElement.classList.toggle("dark", prefersDark);
-    setIsDark(prefersDark);
+    let active = true;
+    const initTheme = async () => {
+      const saved =
+        (await appStorage.getItem("lifesync-theme")) ??
+        localStorage.getItem("lifesync-theme");
+      if (!active) return;
+      const prefersDark =
+        saved === "dark" ||
+        (!saved && window.matchMedia("(prefers-color-scheme: dark)").matches);
+      document.documentElement.classList.toggle("dark", prefersDark);
+      setIsDark(prefersDark);
+    };
+    initTheme();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const toggleTheme = () => {
     const next = !isDark;
     document.documentElement.classList.toggle("dark", next);
-    localStorage.setItem("lifesync-theme", next ? "dark" : "light");
+    void appStorage.setItem("lifesync-theme", next ? "dark" : "light");
     setIsDark(next);
   };
 
   return (
     <AuthGuard>
-      <div className="relative mx-auto flex min-h-screen w-full max-w-md flex-col bg-background">
+      <div className="relative mx-auto flex min-h-screen w-full max-w-md flex-col bg-background pt-[env(safe-area-inset-top)]">
         <header className="sticky top-0 z-30 flex h-12 items-center justify-between border-b border-border/70 bg-background/95 px-4 backdrop-blur-md">
           <Link href="/" className="flex items-center gap-2">
             <span className="h-2.5 w-2.5 rounded-full bg-primary" />

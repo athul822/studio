@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { appStorage } from "@/lib/capacitor/storage";
 import { Button } from "@/components/ui/button";
 import { Settings as SettingsIcon, Trash2, Edit, PlusCircle, Activity, Clock, SlidersHorizontal, Info, Loader2 } from "lucide-react";
 import * as LucideIcons from 'lucide-react';
@@ -155,21 +156,29 @@ const PreferencesSettings = () => {
     const [weekStart, setWeekStart] = useState("sunday");
 
     useEffect(() => {
-        const savedTime = localStorage.getItem("lifesync-reminder-time");
-        const savedWeekStart = localStorage.getItem("lifesync-week-start");
-        if (savedTime) setReminderTime(savedTime);
-        if (savedWeekStart) setWeekStart(savedWeekStart);
+        let active = true;
+        const loadPrefs = async () => {
+            const savedTime = await appStorage.getItem("lifesync-reminder-time");
+            const savedWeekStart = await appStorage.getItem("lifesync-week-start");
+            if (!active) return;
+            if (savedTime) setReminderTime(savedTime);
+            if (savedWeekStart) setWeekStart(savedWeekStart);
+        };
+        loadPrefs();
+        return () => {
+            active = false;
+        };
     }, []);
 
     const handleTimeChange = (val: string) => {
         setReminderTime(val);
-        localStorage.setItem("lifesync-reminder-time", val);
+        void appStorage.setItem("lifesync-reminder-time", val);
         toast({ title: "Saved", description: `Daily reminder time set to ${val}.` });
     };
 
     const handleWeekStartChange = (val: string) => {
         setWeekStart(val);
-        localStorage.setItem("lifesync-week-start", val);
+        void appStorage.setItem("lifesync-week-start", val);
         toast({ title: "Saved", description: `Week start updated to ${val}.` });
     };
 

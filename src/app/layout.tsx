@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { AuthProvider } from "@/components/auth-provider";
+import { AndroidLifecycle } from "@/components/capacitor/android-lifecycle";
 import { Toaster } from "@/components/ui/toaster";
 import "./globals.css";
 
@@ -37,6 +38,7 @@ export default function RootLayout({
       </head>
       <body className="font-body antialiased">
         <AuthProvider>
+          <AndroidLifecycle />
           {children}
           <Toaster />
         </AuthProvider>

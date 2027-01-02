@@ -64,7 +64,7 @@ export function GlobalFAB() {
         />
       )}
 
-      <div className="fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-50 flex flex-col items-end gap-2.5">
+      <div className="lifesync-global-fab fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-50 flex flex-col items-end gap-2.5">
         {open && (
           <div
             role="menu"

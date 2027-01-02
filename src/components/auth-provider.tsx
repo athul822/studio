@@ -1,7 +1,9 @@
 "use client";
 
 import React, { createContext, useState, useEffect } from "react";
+import { Browser } from "@capacitor/browser";
 import { createClient } from "@/lib/supabase/client";
+import { isCapacitorNative } from "@/lib/capacitor/platform";
 import type { User } from "@/lib/types";
 
 export interface AuthContextType {
@@ -43,6 +45,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const login = async () => {
     setLoading(true);
     try {
+      if (isCapacitorNative()) {
+        const { data, error } = await supabase.auth.signInWithOAuth({
+          provider: 'google',
+          options: {
+            redirectTo: 'com.lifesync.studio://auth/callback',
+            skipBrowserRedirect: true,
+          },
+        });
+        if (error) throw error;
+        if (data?.url) {
+          await Browser.open({ url: data.url });
+        }
+        setLoading(false);
+        return;
+      }
+
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {

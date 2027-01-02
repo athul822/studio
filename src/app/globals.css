@@ -57,7 +57,13 @@
   body {
     @apply bg-background text-foreground overflow-x-hidden;
     -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: contain;
   }
+}
+
+body.capacitor-keyboard-open nav[aria-label="Primary navigation"],
+body.capacitor-keyboard-open .lifesync-global-fab {
+  display: none !important;
 }
 
 .scrollbar-hide {
